@@ -58,9 +58,9 @@ import com.iquintero.kavern.data.api.dto.ReaderProgressDto
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.mapper.flattenToc
 import com.iquintero.kavern.data.repository.ChangeResult
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.repository.ReaderRepository
-import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.DownloadStateResolver
 import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.seriesCoverUrl

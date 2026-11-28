@@ -1,6 +1,7 @@
 package com.iquintero.kavern.core.storage
 
 import com.iquintero.kavern.core.network.grimmory.GrimmoryAccount
+import com.iquintero.kavern.domain.model.AppConfig
 
 /**
  * The server the app is connected to, as a type: what a Kavita server needs and what a Grimmory server needs are different

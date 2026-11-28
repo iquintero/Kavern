@@ -12,9 +12,9 @@ import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.repository.SeriesRepository
-import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.resolveSeriesDownloadStates
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

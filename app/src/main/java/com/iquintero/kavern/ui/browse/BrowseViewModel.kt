@@ -15,7 +15,6 @@ import com.iquintero.kavern.core.util.userMessage
 import com.iquintero.kavern.data.api.dto.CollectionDto
 import com.iquintero.kavern.data.api.dto.DecodeFilterRequest
 import com.iquintero.kavern.data.api.dto.FilterDefinitionDto
-import com.iquintero.kavern.data.api.dto.FilterV2Dto
 import com.iquintero.kavern.data.api.dto.LanguageDto
 import com.iquintero.kavern.data.api.dto.LibraryDto
 import com.iquintero.kavern.data.api.dto.NamedDto
@@ -23,10 +22,12 @@ import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.repository.BrowseMetadataRepository
 import com.iquintero.kavern.data.repository.KavernDetailV2
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.model.filter.KavitaCombination
 import com.iquintero.kavern.domain.model.filter.KavitaSortField
+import com.iquintero.kavern.domain.model.filter.SmartFilter
 import com.iquintero.kavern.domain.model.filter.TriState
 import com.iquintero.kavern.domain.repository.SeriesRepository
 import com.iquintero.kavern.domain.usecase.AppliedFilter
@@ -34,7 +35,6 @@ import com.iquintero.kavern.domain.usecase.BROWSE_FORMATS
 import com.iquintero.kavern.domain.usecase.ReadStatusFilter
 import com.iquintero.kavern.domain.usecase.SpecialFilter
 import com.iquintero.kavern.domain.usecase.buildQueries
-import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.DownloadStateResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,7 +67,7 @@ data class BrowseUiState(
     val collectionsRemote: List<CollectionDto> = emptyList(),
     val librariesRemote: List<LibraryDto> = emptyList(),
     val smartFilters: List<FilterDefinitionDto> = emptyList(),
-    val decodedSmartFilter: FilterV2Dto? = null,
+    val decodedSmartFilter: SmartFilter? = null,
     val isMetadataLoading: Boolean = false,
     val metadataError: String? = null,
     val downloadStates: Map<Int, DownloadState> = emptyMap(),
@@ -506,7 +506,7 @@ class BrowseViewModel(
 
     fun setSmartFilter(
         id: Int?,
-        decoded: FilterV2Dto?,
+        decoded: SmartFilter?,
     ) = updateDraftFilter {
         it.copy(smartFilterId = id, decodedSmartFilter = decoded, special = null)
     }
@@ -549,7 +549,7 @@ class BrowseViewModel(
         }
     }
 
-    suspend fun decodeSmartFilter(filterId: Int?): FilterV2Dto? {
+    suspend fun decodeSmartFilter(filterId: Int?): SmartFilter? {
         val cfg = runCatchingCancellable { appPreferences.kavitaConfigFlow.first() }.getOrNull() ?: return null
         if (!cfg.isConfigured || filterId == null) return null
         val def = _state.value.smartFilters.find { it.id == filterId } ?: return null

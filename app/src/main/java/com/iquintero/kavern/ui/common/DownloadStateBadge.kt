@@ -13,12 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-
-enum class DownloadState {
-    None,
-    Partial,
-    Complete,
-}
+import com.iquintero.kavern.domain.model.DownloadState
 
 @Composable
 internal fun DownloadStateBadge(

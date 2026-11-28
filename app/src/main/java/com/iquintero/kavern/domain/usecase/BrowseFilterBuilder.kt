@@ -1,8 +1,5 @@
 package com.iquintero.kavern.domain.usecase
 
-import com.iquintero.kavern.data.api.dto.FilterStatementDto
-import com.iquintero.kavern.data.api.dto.FilterV2Dto
-import com.iquintero.kavern.data.api.dto.SortOptionDto
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.filter.FilterClause
 import com.iquintero.kavern.domain.model.filter.KavitaCombination
@@ -10,6 +7,7 @@ import com.iquintero.kavern.domain.model.filter.KavitaComparison
 import com.iquintero.kavern.domain.model.filter.KavitaField
 import com.iquintero.kavern.domain.model.filter.KavitaSortField
 import com.iquintero.kavern.domain.model.filter.SeriesQuery
+import com.iquintero.kavern.domain.model.filter.SmartFilter
 import com.iquintero.kavern.domain.model.filter.TriState
 
 data class AppliedFilter(
@@ -28,7 +26,7 @@ data class AppliedFilter(
     val libraries: Map<Int, TriState> = emptyMap(),
     val special: SpecialFilter? = null,
     val smartFilterId: Int? = null,
-    val decodedSmartFilter: FilterV2Dto? = null,
+    val decodedSmartFilter: SmartFilter? = null,
 )
 
 /**
@@ -66,14 +64,10 @@ fun buildQueries(
     val results = mutableListOf<SeriesQuery>()
     val smart = appliedFilter.decodedSmartFilter
     if (appliedFilter.smartFilterId != null && smart != null) {
-        val smartClauses = smart.statements.orEmpty().mapNotNull { it.toFilterClause() }
-        val smartCombination =
-            KavitaCombination.values().firstOrNull { it.id == smart.combination }
-                ?: KavitaCombination.MatchAll
-        val smartSortField =
-            KavitaSortField.values().firstOrNull { it.id == smart.sortOptions.sortField }
-                ?: KavitaSortField.SortName
-        val smartSortDesc = !smart.sortOptions.isAscending
+        val smartClauses = smart.clauses
+        val smartCombination = smart.combination
+        val smartSortField = smart.sortField
+        val smartSortDesc = smart.sortDescending
         val searchClause =
             if (search.isNotBlank()) {
                 listOf(FilterClause(KavitaField.SeriesName, KavitaComparison.BeginsWith, search))
@@ -233,20 +227,3 @@ private fun <T> addTriStateClauses(
         }
     }
 }
-
-private fun FilterStatementDto.toFilterClause(): FilterClause? {
-    val fieldEnum = KavitaField.values().firstOrNull { it.id == field } ?: return null
-    val comparisonEnum = KavitaComparison.values().firstOrNull { it.id == comparison } ?: return null
-    val valueStr = value ?: return null
-    return FilterClause(fieldEnum, comparisonEnum, valueStr)
-}
-
-fun emptyFilter(): FilterV2Dto =
-    FilterV2Dto(
-        id = null,
-        name = null,
-        statements = null,
-        combination = 1,
-        sortOptions = SortOptionDto(sortField = 1, isAscending = true),
-        limitTo = 0,
-    )

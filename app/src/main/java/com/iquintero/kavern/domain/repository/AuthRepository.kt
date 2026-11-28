@@ -1,6 +1,6 @@
 package com.iquintero.kavern.domain.repository
 
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.domain.model.AppConfig
 
 interface AuthRepository {
     suspend fun configure(config: AppConfig): AppConfig

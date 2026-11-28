@@ -45,6 +45,7 @@ import com.iquintero.kavern.R
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Library
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.model.filter.TriState
@@ -55,7 +56,6 @@ import com.iquintero.kavern.domain.repository.ReadingListRepository
 import com.iquintero.kavern.domain.repository.SeriesRepository
 import com.iquintero.kavern.ui.browse.BrowseScreen
 import com.iquintero.kavern.ui.browse.BrowseViewModel
-import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.LoadingIndicator
 import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.SeriesCoverCard

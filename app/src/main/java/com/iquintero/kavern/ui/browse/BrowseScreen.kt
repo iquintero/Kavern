@@ -70,6 +70,7 @@ import com.iquintero.kavern.R
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.ReadState
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.model.filter.KavitaCombination
@@ -83,7 +84,6 @@ import com.iquintero.kavern.ui.browse.utils.AgeRatings
 import com.iquintero.kavern.ui.browse.utils.PublicationState
 import com.iquintero.kavern.ui.common.COVER_MIN_WIDTH
 import com.iquintero.kavern.ui.common.CoverProgressBar
-import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.DownloadStateBadge
 import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.PagedBox

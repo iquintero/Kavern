@@ -51,9 +51,9 @@ import com.iquintero.kavern.core.network.grimmory.grimmoryLogin
 import com.iquintero.kavern.core.network.grimmory.grimmoryPasswordSecret
 import com.iquintero.kavern.core.network.isSameOrigin
 import com.iquintero.kavern.core.network.readKavitaCaCertificate
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.toGrimmory
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.KavitaConnectionException
 import com.iquintero.kavern.domain.repository.KavitaConnectionException.Problem

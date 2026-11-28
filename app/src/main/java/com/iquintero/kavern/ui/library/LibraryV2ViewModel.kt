@@ -19,6 +19,7 @@ import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.repository.KavernDetailV2
 import com.iquintero.kavern.domain.model.Collection
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.Library
 import com.iquintero.kavern.domain.model.Series
@@ -28,7 +29,6 @@ import com.iquintero.kavern.domain.repository.LibraryRepository
 import com.iquintero.kavern.domain.repository.PersonRepository
 import com.iquintero.kavern.domain.repository.ReadingListRepository
 import com.iquintero.kavern.domain.repository.SeriesRepository
-import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.resolveSeriesDownloadStates
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

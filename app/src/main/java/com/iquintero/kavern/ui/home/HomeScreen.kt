@@ -53,10 +53,10 @@ import com.iquintero.kavern.R
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.repository.SeriesRepository
 import com.iquintero.kavern.ui.common.COVER_ASPECT_RATIO
-import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.PagedBox
 import com.iquintero.kavern.ui.common.SeriesCoverCard

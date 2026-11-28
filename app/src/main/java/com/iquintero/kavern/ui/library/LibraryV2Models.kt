@@ -3,10 +3,10 @@ package com.iquintero.kavern.ui.library
 import androidx.annotation.StringRes
 import com.iquintero.kavern.R
 import com.iquintero.kavern.domain.model.Collection
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Library
 import com.iquintero.kavern.domain.model.Person
 import com.iquintero.kavern.domain.model.ReadingList
-import com.iquintero.kavern.ui.common.DownloadState
 
 /** Fraction of a series that has been read, or null when the server didn't report page counts. */
 fun seriesProgress(

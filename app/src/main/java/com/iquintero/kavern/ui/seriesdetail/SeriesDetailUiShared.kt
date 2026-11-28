@@ -71,7 +71,7 @@ import coil.request.ImageRequest
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.mapper.TocItem
-import com.iquintero.kavern.ui.common.DownloadState
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.ui.common.LoadingIndicator
 import com.iquintero.kavern.ui.common.chapterCoverUrl
 import com.iquintero.kavern.ui.theme.einkOutline

@@ -5,10 +5,11 @@ import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.CollectionDto
 import com.iquintero.kavern.data.api.dto.DecodeFilterRequest
 import com.iquintero.kavern.data.api.dto.FilterDefinitionDto
-import com.iquintero.kavern.data.api.dto.FilterV2Dto
 import com.iquintero.kavern.data.api.dto.LanguageDto
 import com.iquintero.kavern.data.api.dto.LibraryDto
 import com.iquintero.kavern.data.api.dto.NamedDto
+import com.iquintero.kavern.data.mapper.toSmartFilter
+import com.iquintero.kavern.domain.model.filter.SmartFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -41,5 +42,10 @@ class BrowseMetadataRepository internal constructor(
     }
 
     /** What a saved filter stands for, or null when the server could not tell. */
-    suspend fun decode(encodedFilter: String): FilterV2Dto? = apis.createAuthenticated(configFlow.first()).decodeFilter(DecodeFilterRequest(encodedFilter)).body()
+    suspend fun decode(encodedFilter: String): SmartFilter? =
+        apis
+            .createAuthenticated(configFlow.first())
+            .decodeFilter(DecodeFilterRequest(encodedFilter))
+            .body()
+            ?.toSmartFilter()
 }

@@ -8,7 +8,7 @@ import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
-import com.iquintero.kavern.ui.common.DownloadState
+import com.iquintero.kavern.domain.model.DownloadState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map

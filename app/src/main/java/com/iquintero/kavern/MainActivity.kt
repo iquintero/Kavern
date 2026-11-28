@@ -80,7 +80,6 @@ import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.AppTheme
 import com.iquintero.kavern.core.storage.GrimmoryConfig
@@ -88,6 +87,7 @@ import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.storage.ServerConfig
 import com.iquintero.kavern.core.storage.toServer
 import com.iquintero.kavern.data.repository.ComicPageFallback
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.CollectionsRepository
 import com.iquintero.kavern.domain.repository.LibraryRepository

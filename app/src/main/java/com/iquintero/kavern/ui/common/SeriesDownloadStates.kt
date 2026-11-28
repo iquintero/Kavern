@@ -3,6 +3,7 @@ package com.iquintero.kavern.ui.common
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.repository.KavernDetailV2
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.Series
 import kotlinx.coroutines.Dispatchers

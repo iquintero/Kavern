@@ -5,9 +5,9 @@ import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
 import com.iquintero.kavern.core.network.grimmory.grimmoryPasswordSecret
 import com.iquintero.kavern.core.network.grimmory.grimmorySecret
 import com.iquintero.kavern.core.network.testConnectivity
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.toServer
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.repository.KavitaConnectionException
 import com.iquintero.kavern.domain.repository.KavitaConnectionException.Problem
 import kotlinx.coroutines.runBlocking

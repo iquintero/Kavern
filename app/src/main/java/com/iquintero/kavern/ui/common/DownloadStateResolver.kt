@@ -4,6 +4,7 @@ import com.iquintero.kavern.data.api.dto.ChapterDto
 import com.iquintero.kavern.data.api.dto.SeriesDetailDto
 import com.iquintero.kavern.data.api.dto.VolumeDto
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Format
 import java.io.File
 

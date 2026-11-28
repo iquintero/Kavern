@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.iquintero.kavern.core.network.grimmory.grimmorySecret
 import com.iquintero.kavern.core.prefetch.PrefetchPolicy
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.Collection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -33,17 +34,6 @@ enum class AppTheme { System, Light, Dark }
 enum class ReaderThemeMode { Light, Dark, DarkHighContrast, Sepia, SepiaHighContrast, Gray }
 
 enum class ImageReaderMode { LeftToRight, RightToLeft, Vertical, Webtoon }
-
-data class AppConfig(
-    val serverUrl: String,
-    val apiKey: String,
-    val imageApiKey: String,
-    val userId: Int,
-    val caCertificate: String? = null,
-) {
-    val isConfigured: Boolean
-        get() = serverUrl.isNotBlank() && apiKey.isNotBlank()
-}
 
 data class ReaderPrefs(
     val fontSize: Float = 18f,

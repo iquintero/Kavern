@@ -3,6 +3,9 @@ package com.iquintero.kavern.data.repository
 import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.domain.model.filter.KavitaCombination
+import com.iquintero.kavern.domain.model.filter.KavitaSortField
+import com.iquintero.kavern.domain.model.filter.SmartFilter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -76,7 +79,7 @@ class BrowseMetadataRepositoryTest {
     fun `a saved filter is decoded by the server`() {
         val kavita = server()
         val decoded = runBlocking { repository(kavita.url).decode("abc") }
-        assertTrue(decoded != null)
+        assertEquals(SmartFilter(emptyList(), KavitaCombination.MatchAny, KavitaSortField.SortName, sortDescending = false), decoded)
         val request = kavita.seen.single { it.path == "/api/Filter/decode" }
         assertEquals("POST", request.method)
         assertTrue(request.body, "abc" in request.body)

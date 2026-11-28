@@ -1,5 +1,6 @@
 package com.iquintero.kavern.core.storage
 
+import com.iquintero.kavern.domain.model.AppConfig
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okio.ByteString.Companion.encodeUtf8
 
