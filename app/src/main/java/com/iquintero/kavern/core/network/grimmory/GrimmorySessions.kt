@@ -14,9 +14,31 @@ internal data class GrimmorySession(
     /** How far into the book the session began and ended, 0 to 100, when the server was told. */
     val startPercent: Double?,
     val endPercent: Double?,
+    /** The pages of the printed book, when the server knows them: percentages differ in size from book to book, pages do not. */
+    val pageCount: Int? = null,
 ) {
     /** How much of the book the session moved forward. */
     val percentRead: Int get() = Math.round(((endPercent ?: 0.0) - (startPercent ?: 0.0)).coerceAtLeast(0.0)).toInt()
+
+    /** The page the session began and ended at, worked out from the share of the book, so an estimate. */
+    val startPage: Int? get() = pageAt(startPercent)
+    val endPage: Int? get() = pageAt(endPercent)
+
+    /** How many pages the session moved forward, as an estimate. */
+    val pagesRead: Int?
+        get() {
+            val pages = pageCount ?: return null
+            return Math.round(percentRead * pages / PERCENT_MAX).toInt()
+        }
+
+    private fun pageAt(percent: Double?): Int? {
+        val pages = pageCount ?: return null
+        return Math.round((percent ?: return null) * pages / PERCENT_MAX).toInt()
+    }
+
+    private companion object {
+        const val PERCENT_MAX = 100.0
+    }
 }
 
 /**
@@ -83,6 +105,7 @@ internal class GrimmorySessions(
             durationSeconds = session.int("durationSeconds") ?: 0,
             startPercent = session.num("startProgress"),
             endPercent = session.num("endProgress"),
+            pageCount = book.pageCount,
         )
     }
 

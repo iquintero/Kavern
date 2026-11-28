@@ -17,6 +17,8 @@ internal data class GrimmoryBook(
     /** 0 to 100. */
     val progress: Float,
     val fileType: String?,
+    /** The pages of the printed book, when the server knows them. */
+    val pageCount: Int? = null,
 ) {
     /** Started and not yet finished. */
     val inProgress: Boolean get() = progress > 0f && progress < FINISHED
@@ -53,6 +55,7 @@ internal data class GrimmoryBook(
                 lastReadTime = json.str("lastReadTime"),
                 progress = (json.num("readProgress") ?: 0.0).toFloat().coerceIn(0f, 100f),
                 fileType = json.str("primaryFileType"),
+                pageCount = json.num("pageCount")?.toInt()?.takeIf { it > 0 },
             )
         }
     }

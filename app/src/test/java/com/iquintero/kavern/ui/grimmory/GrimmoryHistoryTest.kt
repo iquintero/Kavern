@@ -31,4 +31,12 @@ class GrimmoryHistoryTest {
         val within = session(1, seconds = 600, from = 19.0, to = 19.0)
         assertEquals(listOf(within), listOf(within).readingOnly())
     }
+
+    @Test
+    fun `a session the server has twice is listed once`() {
+        val first = session(1, seconds = 600, from = 10.0, to = 12.0)
+        val again = first.copy(id = 2)
+        val other = first.copy(id = 3, bookId = 2)
+        assertEquals(listOf(first, other), listOf(first, again, other).withoutRepeats())
+    }
 }
