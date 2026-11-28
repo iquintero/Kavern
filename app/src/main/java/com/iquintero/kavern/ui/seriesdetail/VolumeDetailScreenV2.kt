@@ -57,6 +57,7 @@ import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.ReaderProgressDto
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.mapper.flattenToc
+import com.iquintero.kavern.data.repository.ChangeResult
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.repository.ReaderRepository
 import com.iquintero.kavern.ui.common.DownloadState
@@ -84,6 +85,7 @@ fun VolumeDetailScreenV2(
     val context = LocalContext.current
     val session = LocalSession.current
     val downloadDao = remember(session) { session.database.downloadV2Dao() }
+    val volumes = remember(session) { session.kavita.volumes }
     val chapterDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
     val payload = remember(appPreferences.profile, volumeId) { VolumeDetailCache.get(appPreferences.profile, volumeId) }
     val config by appPreferences.kavitaConfigFlow.collectAsState(
@@ -141,20 +143,16 @@ fun VolumeDetailScreenV2(
             }
             val cfg = appPreferences.kavitaConfigFlow.first()
             if (cfg.isConfigured) {
-                val api = session.kavitaApis.createAuthenticated(cfg)
-                val resp = api.getVolumeById(volumeId)
-                if (resp.isSuccessful) {
-                    resp.body()?.let { updated ->
-                        val merged =
-                            updated.copy(
-                                name = payload.volume.name,
-                                title = payload.volume.title,
-                            )
-                        volumeState = merged
-                        VolumeDetailCache.put(appPreferences.profile, payload.copy(volume = merged))
-                        if (LoggingManager.isDebugEnabled()) {
-                            LoggingManager.d("VolumeDetailV2", "Volume refreshed from API volume=$volumeId")
-                        }
+                volumes.volume(volumeId)?.let { updated ->
+                    val merged =
+                        updated.copy(
+                            name = payload.volume.name,
+                            title = payload.volume.title,
+                        )
+                    volumeState = merged
+                    VolumeDetailCache.put(appPreferences.profile, payload.copy(volume = merged))
+                    if (LoggingManager.isDebugEnabled()) {
+                        LoggingManager.d("VolumeDetailV2", "Volume refreshed from API volume=$volumeId")
                     }
                 }
             }
@@ -180,10 +178,7 @@ fun VolumeDetailScreenV2(
         if (!config.isConfigured) return@LaunchedEffect
         val pages = chapter.pages ?: 0
         if (pages <= 0) return@LaunchedEffect
-        val api = session.kavitaApis.createAuthenticated(config)
-        val tocResponse = api.getBookChapters(chapter.id)
-        if (!tocResponse.isSuccessful) return@LaunchedEffect
-        val tocItems = tocResponse.body().orEmpty().flatMap { flattenToc(it) }
+        val tocItems = (volumes.bookContents(chapter.id) ?: return@LaunchedEffect).flatMap { flattenToc(it) }
         pageTitleCache[chapter.id] = buildPageTitleMap(context, pages, tocItems)
     }
 
@@ -467,9 +462,8 @@ fun VolumeDetailScreenV2(
                             }
                             val markRead = pageNum > (chapter.pagesRead ?: 0)
                             scope.launch {
-                                val api = session.kavitaApis.createAuthenticated(config)
                                 val resp =
-                                    api.setReaderProgress(
+                                    volumes.setProgress(
                                         ReaderProgressDto(
                                             libraryId = libraryId,
                                             seriesId = payload.seriesId,
@@ -479,7 +473,7 @@ fun VolumeDetailScreenV2(
                                             bookScrollId = null,
                                         ),
                                     )
-                                if (resp.isSuccessful) {
+                                if (resp is ChangeResult.Done) {
                                     val updatedChapters =
                                         volumeState.chapters.orEmpty().map {
                                             if (it.id == chapter.id) it.copy(pagesRead = pageNum) else it
@@ -803,9 +797,8 @@ fun VolumeDetailScreenV2(
                                         return@OutlinedButton
                                     }
                                     scope.launch {
-                                        val api = session.kavitaApis.createAuthenticated(config)
                                         val resp =
-                                            api.setReaderProgress(
+                                            volumes.setProgress(
                                                 ReaderProgressDto(
                                                     libraryId = libraryId,
                                                     seriesId = payload.seriesId,
@@ -815,7 +808,7 @@ fun VolumeDetailScreenV2(
                                                     bookScrollId = null,
                                                 ),
                                             )
-                                        if (resp.isSuccessful) {
+                                        if (resp is ChangeResult.Done) {
                                             val updatedChapters =
                                                 volumeState.chapters.orEmpty().map {
                                                     if (it.id == chapter.id) it.copy(pagesRead = pages) else it
@@ -883,9 +876,8 @@ fun VolumeDetailScreenV2(
                                         return@OutlinedButton
                                     }
                                     scope.launch {
-                                        val api = session.kavitaApis.createAuthenticated(config)
                                         val resp =
-                                            api.setReaderProgress(
+                                            volumes.setProgress(
                                                 ReaderProgressDto(
                                                     libraryId = libraryId,
                                                     seriesId = payload.seriesId,
@@ -895,7 +887,7 @@ fun VolumeDetailScreenV2(
                                                     bookScrollId = null,
                                                 ),
                                             )
-                                        if (resp.isSuccessful) {
+                                        if (resp is ChangeResult.Done) {
                                             val updatedChapters =
                                                 volumeState.chapters.orEmpty().map {
                                                     if (it.id == chapter.id) it.copy(pagesRead = 0) else it

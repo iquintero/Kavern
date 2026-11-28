@@ -85,6 +85,7 @@ import com.iquintero.kavern.core.util.formatBytes
 import com.iquintero.kavern.data.api.dto.MarkVolumeReadDto
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.mapper.flattenToc
+import com.iquintero.kavern.data.repository.ChangeResult
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.ui.browse.utils.PublicationState
 import com.iquintero.kavern.ui.common.DownloadState
@@ -183,6 +184,7 @@ fun SeriesDetailScreenV2(
     val specialPageTitleCache = remember(seriesId) { mutableStateMapOf<Int, Map<Int, String>>() }
     val volumeDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
     val downloadDao = remember(session) { session.database.downloadV2Dao() }
+    val volumes = remember(session) { session.kavita.volumes }
     val downloadedItemsBySeries =
         downloadDao
             .observeItemsForSeries(seriesId)
@@ -204,12 +206,7 @@ fun SeriesDetailScreenV2(
         if (!config.isConfigured) return@LaunchedEffect
         val pages = chapter.pages ?: 0
         if (pages <= 0) return@LaunchedEffect
-        val api =
-            session.kavitaApis
-                .createAuthenticated(config)
-        val tocResponse = api.getBookChapters(chapter.id)
-        if (!tocResponse.isSuccessful) return@LaunchedEffect
-        val tocItems = tocResponse.body().orEmpty().flatMap { flattenToc(it) }
+        val tocItems = (volumes.bookContents(chapter.id) ?: return@LaunchedEffect).flatMap { flattenToc(it) }
         specialPageTitleCache[chapter.id] = buildPageTitleMap(context, pages, tocItems)
     }
     LaunchedEffect(showDownloadTreeDialog) {
@@ -952,12 +949,9 @@ fun SeriesDetailScreenV2(
                                         }
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         scope.launch {
-                                            val api =
-                                                session.kavitaApis
-                                                    .createAuthenticated(config)
                                             val targetPage = if (pageNum <= 0) 0 else pages
                                             val resp =
-                                                api.setReaderProgress(
+                                                volumes.setProgress(
                                                     com.iquintero.kavern.data.api.dto.ReaderProgressDto(
                                                         libraryId = libraryId,
                                                         seriesId = seriesId,
@@ -967,7 +961,7 @@ fun SeriesDetailScreenV2(
                                                         bookScrollId = null,
                                                     ),
                                                 )
-                                            if (resp.isSuccessful) {
+                                            if (resp is ChangeResult.Done) {
                                                 Toast
                                                     .makeText(
                                                         context,
@@ -1101,11 +1095,8 @@ fun SeriesDetailScreenV2(
                                             }
                                             val markRead = pageNum > (target.pagesRead ?: 0)
                                             scope.launch {
-                                                val api =
-                                                    session.kavitaApis
-                                                        .createAuthenticated(config)
                                                 val resp =
-                                                    api.setReaderProgress(
+                                                    volumes.setProgress(
                                                         com.iquintero.kavern.data.api.dto.ReaderProgressDto(
                                                             libraryId = libraryId,
                                                             seriesId = seriesId,
@@ -1115,7 +1106,7 @@ fun SeriesDetailScreenV2(
                                                             bookScrollId = null,
                                                         ),
                                                     )
-                                                if (resp.isSuccessful) {
+                                                if (resp is ChangeResult.Done) {
                                                     selectedSpecialChapter =
                                                         target.copy(pagesRead = pageNum)
                                                     Toast
@@ -1594,17 +1585,9 @@ fun SeriesDetailScreenV2(
                                             return@OutlinedButton
                                         }
                                         scope.launch {
-                                            val api =
-                                                session.kavitaApis
-                                                    .createAuthenticated(config)
                                             val resp =
-                                                api.markVolumeRead(
-                                                    MarkVolumeReadDto(
-                                                        seriesId = seriesId,
-                                                        volumeId = volume.id,
-                                                    ),
-                                                )
-                                            if (resp.isSuccessful) {
+                                                volumes.markVolumeRead(seriesId, volume.id, read = true)
+                                            if (resp is ChangeResult.Done) {
                                                 Toast
                                                     .makeText(
                                                         context,
@@ -1651,17 +1634,9 @@ fun SeriesDetailScreenV2(
                                             return@OutlinedButton
                                         }
                                         scope.launch {
-                                            val api =
-                                                session.kavitaApis
-                                                    .createAuthenticated(config)
                                             val resp =
-                                                api.markVolumeUnread(
-                                                    MarkVolumeReadDto(
-                                                        seriesId = seriesId,
-                                                        volumeId = volume.id,
-                                                    ),
-                                                )
-                                            if (resp.isSuccessful) {
+                                                volumes.markVolumeRead(seriesId, volume.id, read = false)
+                                            if (resp is ChangeResult.Done) {
                                                 Toast
                                                     .makeText(
                                                         context,

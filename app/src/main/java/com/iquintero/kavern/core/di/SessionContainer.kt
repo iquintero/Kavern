@@ -29,6 +29,7 @@ import com.iquintero.kavern.data.repository.ReadingListRepositoryImpl
 import com.iquintero.kavern.data.repository.SeriesDetailRepository
 import com.iquintero.kavern.data.repository.SeriesRepositoryImpl
 import com.iquintero.kavern.data.repository.StatsRepository
+import com.iquintero.kavern.data.repository.VolumeRepository
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.CollectionsRepository
 import com.iquintero.kavern.domain.repository.LibraryRepository
@@ -52,6 +53,7 @@ class KavitaRepositories internal constructor(
     val stats: StatsRepository,
     val browseMetadata: BrowseMetadataRepository,
     val seriesDetail: SeriesDetailRepository,
+    val volumes: VolumeRepository,
 )
 
 /**
@@ -125,6 +127,7 @@ class SessionContainer internal constructor(
             stats = StatsRepository(preferences.kavitaConfigFlow, kavitaApis),
             browseMetadata = BrowseMetadataRepository(preferences.kavitaConfigFlow, kavitaApis),
             seriesDetail = SeriesDetailRepository(preferences.kavitaConfigFlow, kavitaApis),
+            volumes = VolumeRepository(preferences.kavitaConfigFlow, kavitaApis),
         )
     }
 
