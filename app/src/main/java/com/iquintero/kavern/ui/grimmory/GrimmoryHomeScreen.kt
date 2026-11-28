@@ -49,13 +49,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.network.grimmory.GrimmoryBook
-import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.grimmory.GrimmoryBooks
 import com.iquintero.kavern.grimmory.GrimmoryDownloads
 import com.iquintero.kavern.ui.common.DownloadState
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.PagedBox
 import com.iquintero.kavern.ui.common.ServerConnectionIndicator
 import com.iquintero.kavern.ui.common.StrongProgressBar
@@ -166,13 +165,15 @@ internal fun GrimmoryHomeScreen(
     val downloadStates by viewModel.downloadStates.collectAsState()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshQuietly() }
     // The lists are the server's or the kept copy; when the verdict on the server changes, ask again.
-    val unreachable by ServerReachability.unreachable.collectAsState()
+    val unreachable by LocalSession.current.connectivity.reachability.unreachable
+        .collectAsState()
     LaunchedEffect(unreachable) { viewModel.refreshQuietly() }
     // The kept copy is shown first while the server is asked; when its answer is in, the lists are drawn again.
     val libraryVersion by books.version.collectAsState()
     LaunchedEffect(libraryVersion) { viewModel.refreshQuietly() }
     // After signing in again, whatever could not be loaded is asked for again.
-    val signInNeeded by GrimmoryServers.signInRequired.collectAsState()
+    val signInNeeded by LocalSession.current.app.grimmory.signInRequired
+        .collectAsState()
     LaunchedEffect(signInNeeded) { viewModel.refreshQuietly() }
 
     Column(modifier = Modifier.fillMaxSize()) {

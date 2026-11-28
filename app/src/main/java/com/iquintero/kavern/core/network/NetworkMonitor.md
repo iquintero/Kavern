@@ -17,16 +17,15 @@
 - `isOnlineAllowed`: derived `isOnline && !offlineMode`; use this for gating network work.
 
 ### Lifecycle
-- `NetworkMonitor.getInstance(context, prefs?)` returns a process-wide singleton. If `prefs` is omitted, it creates its own `AppPreferences`.
-- Internally, it registers a `NetworkCallback` on construction and exposes a debounced `status` flow seeded with the current snapshot + offline mode.
+- The app has one, made by `AppContainer` (`container.network`, or `session.network` from a screen). It is not a singleton any more: anything that needs it is given it.
+- It registers a `NetworkCallback` on construction and exposes a debounced `status` flow seeded with the current snapshot + offline mode.
 - Call `cancel()` only if you need to tear it down manually (normally not required).
 
 ### Usage
-- UI: collect `NetworkMonitor.getInstance(context).status` for banners or to disable actions; check `isOnlineAllowed`.
-- WorkManager: use `buildConstraints(allowMetered, requireBatteryNotLow)` and also skip enqueueing if `status.value.offlineMode` is true.
-- Guard network calls: check `isOnlineAllowed` before issuing (or rely on higher-level retry logic).
+- **"Can the server be used right now?" is not asked of this class.** Ask `ServerConnectivity` (`session.connectivity.canUseServer()`, or `.state` to observe it). It combines this class (device network and offline mode) with `ServerReachability` (whether the server has been answering), so lists, the reader and the cloud icon all agree. Read `ServerConnectivity.md`.
+- Use this class directly for work that waits and retries by itself: WorkManager constraints via `buildConstraints(allowMetered, requireBatteryNotLow)` (and skip enqueueing if `status.value.offlineMode` is true), and gating downloads (`ServerConnectivity.deviceOnline()`).
 - Offline mode toggle: call `AppPreferences.setOfflineMode(true/false)`; the status flow reflects it and network work will defer.
 
 ### Notes
-- Logging of status is enabled only in debuggable builds when a debugger is attached (see `StartupManager`).
+- Logging of status is enabled only in debuggable builds when a debugger is attached (see `AppContainer`).
 - Debounce is fixed at 300 ms; adjust in `NetworkMonitor` if you see flapping on specific devices.

@@ -75,11 +75,11 @@ import coil.ImageLoader
 import coil.compose.LocalImageLoader
 import coil.disk.DiskCache
 import com.iquintero.kavern.core.cache.CacheManager
+import com.iquintero.kavern.core.di.SessionContainer
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
-import com.iquintero.kavern.core.startup.StartupManager
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.AppTheme
 import com.iquintero.kavern.core.storage.KavitaConfig
@@ -114,17 +114,18 @@ import java.util.concurrent.TimeUnit
 @Suppress("LongMethod", "LongParameterList")
 internal fun NavGraphBuilder.kavitaGraph(
     navController: NavHostController,
-    appPreferences: AppPreferences,
+    session: SessionContainer,
     config: KavitaConfig,
-    libraryRepository: LibraryRepository,
-    authRepository: AuthRepository,
-    seriesRepository: SeriesRepository,
-    collectionsRepository: CollectionsRepository,
-    readingListRepository: com.iquintero.kavern.domain.repository.ReadingListRepository,
-    personRepository: com.iquintero.kavern.domain.repository.PersonRepository,
-    readerRepository: com.iquintero.kavern.domain.repository.ReaderRepository,
-    cacheManager: CacheManager,
 ) {
+    val appPreferences = session.preferences
+    val authRepository = session.authRepository
+    val readerRepository = session.readerRepository
+    val cacheManager = session.cacheManager
+    val libraryRepository = session.kavita.library
+    val seriesRepository = session.kavita.series
+    val collectionsRepository = session.kavita.collections
+    val readingListRepository = session.kavita.readingList
+    val personRepository = session.kavita.person
     composable(MainScreen.Home.route) {
         HomeScreen(
             seriesRepository = seriesRepository,
@@ -201,7 +202,7 @@ internal fun NavGraphBuilder.kavitaGraph(
     }
     composable(MainScreen.Downloads.route) {
         val vm: DownloadQueueViewModel =
-            viewModel(factory = DownloadQueueViewModelFactory.create(appPreferences, cacheManager))
+            viewModel(factory = DownloadQueueViewModelFactory.create(appPreferences, cacheManager, session.database, session.network))
         DownloadQueueScreen(
             viewModel = vm,
             onOpenSeries = { seriesId -> navController.navigate("series/$seriesId") },

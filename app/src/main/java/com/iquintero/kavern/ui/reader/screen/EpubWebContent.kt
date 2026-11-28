@@ -10,6 +10,7 @@ import androidx.webkit.WebViewAssetLoader
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.isSameOrigin
 import com.iquintero.kavern.core.storage.ServerConfig
+import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.Jsoup
@@ -34,11 +35,12 @@ internal class EpubWebContent(
     context: Context,
     html: String,
     config: ServerConfig?,
+    callsFor: (ServerConfig) -> Call.Factory,
     fromOffline: Boolean,
     offlineAssetPaths: Set<String>,
 ) {
     private val server = config?.serverUrl?.toHttpUrlOrNull()?.takeUnless { fromOffline }
-    private val kavita = config?.takeIf { server != null }?.let(::KavitaWebResources)
+    private val kavita = config?.takeIf { server != null }?.let { KavitaWebResources(it, callsFor(it)) }
     private val offlinePrefix = "$OFFLINE_PATH${UUID.randomUUID()}/"
     private val paths = offlineAssetPaths.toList()
     private val offlineAssets = paths.withIndex().associate { (index, path) -> path to index.toString() }

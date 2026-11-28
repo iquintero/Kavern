@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
@@ -22,23 +23,20 @@ import java.net.UnknownHostException
 import kotlin.coroutines.resume
 
 /**
- * Remembers that the Kavita server could not be connected to, e.g. a home server while on mobile data.
+ * Remembers that the server could not be connected to, e.g. a home server while on mobile data.
  *
  * The phone then still reports "online", so without this every server call would wait for its full timeout.
  * While the server is marked unreachable the reader skips server calls and uses downloaded pages straight away.
  * The mark expires after [COOLDOWN_MS], is cleared by any successful call, and is reset when the connection
  * changes (e.g. back on home wifi).
  */
-object ServerReachability {
-    const val COOLDOWN_MS = 60_000L
-
+class ServerReachability(
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+) {
     @Volatile
     private var failedAtMillis = NEVER
 
-    @Volatile
-    private var clock: () -> Long = System::currentTimeMillis
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val unreachableState = MutableStateFlow(false)
 
     /** Observable form of [isUnreachable] for UI such as the "reading offline" label. */
@@ -137,26 +135,35 @@ object ServerReachability {
         return clock() - failedAt < COOLDOWN_MS
     }
 
-    /**
-     * True for failures that mean "could not reach the server" rather than a slow response:
-     * refused or unroutable connections, unresolvable host names and connect timeouts.
-     * Read timeouts are not counted because the server was reachable.
-     */
-    fun isConnectFailure(error: IOException): Boolean =
-        when (error) {
-            is UnknownHostException, is NoRouteToHostException -> true
-            is SocketTimeoutException -> error.message.orEmpty().contains("connect", ignoreCase = true)
-            is ConnectException -> true
-            else -> false
+    /** Reports what happens to every call made through the client it is added to, so the app learns about the server from its own traffic. */
+    fun interceptor(): Interceptor =
+        Interceptor { chain ->
+            try {
+                chain.proceed(chain.request()).also { markReachable() }
+            } catch (error: IOException) {
+                if (isConnectFailure(error)) markUnreachable()
+                throw error
+            }
         }
 
-    internal fun setClockForTesting(source: () -> Long) {
-        clock = source
-        failedAtMillis = NEVER
-        unreachableState.value = false
-    }
+    companion object {
+        const val COOLDOWN_MS = 60_000L
 
-    private const val NEVER = Long.MIN_VALUE
-    private const val SERVER_ERROR_MIN_CODE = 500
-    private const val RECHECK_DELAY_MS = 2_000L
+        /**
+         * True for failures that mean "could not reach the server" rather than a slow response:
+         * refused or unroutable connections, unresolvable host names and connect timeouts.
+         * Read timeouts are not counted because the server was reachable.
+         */
+        fun isConnectFailure(error: IOException): Boolean =
+            when (error) {
+                is UnknownHostException, is NoRouteToHostException -> true
+                is SocketTimeoutException -> error.message.orEmpty().contains("connect", ignoreCase = true)
+                is ConnectException -> true
+                else -> false
+            }
+
+        private const val NEVER = Long.MIN_VALUE
+        private const val SERVER_ERROR_MIN_CODE = 500
+        private const val RECHECK_DELAY_MS = 2_000L
+    }
 }

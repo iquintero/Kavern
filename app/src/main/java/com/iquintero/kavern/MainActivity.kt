@@ -74,11 +74,12 @@ import coil.ImageLoader
 import coil.compose.LocalImageLoader
 import coil.disk.DiskCache
 import com.iquintero.kavern.core.cache.CacheManager
+import com.iquintero.kavern.core.di.AppContainer
+import com.iquintero.kavern.core.di.SessionContainer
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
-import com.iquintero.kavern.core.startup.StartupManager
 import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.AppTheme
@@ -91,6 +92,7 @@ import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.CollectionsRepository
 import com.iquintero.kavern.domain.repository.LibraryRepository
 import com.iquintero.kavern.domain.repository.SeriesRepository
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.PageKeyEvents
 import com.iquintero.kavern.ui.download.DownloadQueueScreen
 import com.iquintero.kavern.ui.download.DownloadQueueViewModel
@@ -123,7 +125,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val appPreferences = StartupManager.init(applicationContext)
+        val container = AppContainer.from(applicationContext)
+        val appPreferences = container.preferences
         // Apply saved locale before composing UI so strings use correct language on first draw.
         val storedLanguage = runBlocking { appPreferences.appLanguageFlow.first() }
         val appLocales = AppCompatDelegate.getApplicationLocales()
@@ -143,20 +146,14 @@ class MainActivity : AppCompatActivity() {
             val session by appPreferences.activeSessionFlow.collectAsState(initial = null)
             val current = session ?: return@setContent
             key(current) {
-                val components = remember { StartupManager.components(AppPreferences(applicationContext, current)) }
-                KavernApp(
-                    server = current.config.toServer(),
-                    initialLanguage = initialLanguage,
-                    appPreferences = components.preferences,
-                    libraryRepository = components.libraryRepository,
-                    authRepository = components.authRepository,
-                    seriesRepository = components.seriesRepository,
-                    collectionsRepository = components.collectionsRepository,
-                    readingListRepository = components.readingListRepository,
-                    personRepository = components.personRepository,
-                    readerRepository = components.readerRepository,
-                    cacheManager = components.cacheManager,
-                )
+                val sessionContainer = remember { container.session(current) }
+                CompositionLocalProvider(LocalSession provides sessionContainer) {
+                    KavernApp(
+                        server = current.config.toServer(),
+                        initialLanguage = initialLanguage,
+                        session = sessionContainer,
+                    )
+                }
             }
         }
     }
@@ -164,7 +161,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         // Re-schedule one-off jobs (e.g., progress sync) when app returns to foreground.
-        StartupManager.onResume(applicationContext)
+        AppContainer.from(applicationContext).onResume()
     }
 }
 
@@ -259,16 +256,9 @@ private const val COVER_CACHE_BYTES = 64L * 1024 * 1024
 fun KavernApp(
     server: ServerConfig?,
     initialLanguage: String,
-    appPreferences: AppPreferences,
-    libraryRepository: LibraryRepository,
-    authRepository: AuthRepository,
-    seriesRepository: SeriesRepository,
-    collectionsRepository: CollectionsRepository,
-    readingListRepository: com.iquintero.kavern.domain.repository.ReadingListRepository,
-    personRepository: com.iquintero.kavern.domain.repository.PersonRepository,
-    readerRepository: com.iquintero.kavern.domain.repository.ReaderRepository,
-    cacheManager: CacheManager,
+    session: SessionContainer,
 ) {
+    val appPreferences = session.preferences
     val einkMode by appPreferences.einkModeFlow.collectAsState(initial = false)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -323,7 +313,7 @@ fun KavernApp(
     val currentRoute = backStackEntry?.destination?.route
     val mainRoutes = MainScreen.items.map { it.route }
     val isMainRoute = MainScreen.items.any { item -> currentRoute?.startsWith(item.route) == true }
-    val networkStatus by NetworkMonitor.getInstance(context, appPreferences).status.collectAsState()
+    val networkStatus by session.network.status.collectAsState()
 
     // The phone can have internet while a home-only server is out of reach, so ask the server directly
     // whenever the connection changes and then keep checking while the app is open.
@@ -338,10 +328,9 @@ fun KavernApp(
                     .connectTimeout(SERVER_PROBE_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .callTimeout(SERVER_PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .build()
-                    .forServer(server)
-            }.getOrNull() ?: return@LaunchedEffect
+            }.getOrNull()?.let { client -> session.app.callsFor(client, server) } ?: return@LaunchedEffect
         while (true) {
-            ServerReachability.probe(calls, server.serverUrl)
+            session.connectivity.reachability.probe(calls, server.serverUrl)
             delay(SERVER_PROBE_INTERVAL_MS)
         }
     }
@@ -434,7 +423,7 @@ fun KavernApp(
         }
 
         val imageLoader =
-            remember(maxThumbnailsParallel, server, einkMode) {
+            remember(maxThumbnailsParallel, server, einkMode, session) {
                 val dispatcher =
                     Dispatcher().apply {
                         maxRequestsPerHost = maxThumbnailsParallel
@@ -448,7 +437,7 @@ fun KavernApp(
                         .build()
                 ImageLoader
                     .Builder(context)
-                    .callFactory(server?.let { okHttpClient.forServer(it) } ?: okHttpClient)
+                    .callFactory(server?.let { session.app.callsFor(okHttpClient, it) } ?: okHttpClient)
                     // Keep covers on disk so the library still looks right offline. Kavita's
                     // cache headers are short-lived, so ignore them and rely on the size cap.
                     .respectCacheHeaders(false)
@@ -464,11 +453,7 @@ fun KavernApp(
                         // Comic pages can be read out of the archive when the server cannot serve them; only Kavita has them.
                         if (server is KavitaConfig) {
                             add(
-                                ComicPageFallback(context, server) {
-                                    NetworkMonitor
-                                        .getInstance(context, appPreferences)
-                                        .status.value.isOnlineAllowed
-                                },
+                                ComicPageFallback(context, server, session.kavitaApis) { session.connectivity.deviceOnline() },
                             )
                         }
                     }.build()
@@ -536,21 +521,9 @@ fun KavernApp(
                         popExitTransition = { if (einkMode) ExitTransition.None else fadeOut(tween(SCREEN_FADE_MS)) },
                     ) {
                         if (server is GrimmoryConfig) {
-                            grimmoryGraph(navController, appPreferences, server, authRepository, readerRepository, cacheManager)
+                            grimmoryGraph(navController, session, server)
                         } else {
-                            kavitaGraph(
-                                navController,
-                                appPreferences,
-                                server as? KavitaConfig ?: KavitaConfig.None,
-                                libraryRepository,
-                                authRepository,
-                                seriesRepository,
-                                collectionsRepository,
-                                readingListRepository,
-                                personRepository,
-                                readerRepository,
-                                cacheManager,
-                            )
+                            kavitaGraph(navController, session, server as? KavitaConfig ?: KavitaConfig.None)
                         }
                     }
                 }

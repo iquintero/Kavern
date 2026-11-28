@@ -6,7 +6,7 @@ import android.graphics.BitmapFactory
 import com.iquintero.kavern.core.cache.LibraryV2CacheKeys
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.NetworkLoggingInterceptor
-import com.iquintero.kavern.core.network.forServer
+import com.iquintero.kavern.core.network.forServerCa
 import com.iquintero.kavern.core.network.guardApiKey
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
@@ -156,7 +156,7 @@ class CacheManagerImpl(
         if (!p.globalEnabled) return series
         val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return series
-        val calls = httpClient.forServer(config)
+        val calls = httpClient.forServerCa(config)
 
         return series.map { item ->
             if (item.localThumbPath != null) {

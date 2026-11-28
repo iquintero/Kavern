@@ -1,10 +1,9 @@
 package com.iquintero.kavern.data.repository
 
-import android.content.Context
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.network.NetworkUtils
+import com.iquintero.kavern.core.network.KavitaApis
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.FilterV2Dto
@@ -21,12 +20,13 @@ import kotlinx.coroutines.flow.first
 import java.io.IOException
 
 class SeriesRepositoryImpl internal constructor(
-    private val context: Context,
     private val configFlow: Flow<KavitaConfig>,
+    private val apis: KavitaApis,
+    private val connectivity: ServerConnectivity,
     private val cacheManager: CacheManager,
 ) : SeriesRepository {
-    constructor(context: Context, appPreferences: AppPreferences, cacheManager: CacheManager) :
-        this(context, appPreferences.kavitaConfigFlow, cacheManager)
+    constructor(appPreferences: AppPreferences, apis: KavitaApis, connectivity: ServerConnectivity, cacheManager: CacheManager) :
+        this(appPreferences.kavitaConfigFlow, apis, connectivity, cacheManager)
 
     override suspend fun getSeries(
         query: SeriesQuery,
@@ -39,13 +39,13 @@ class SeriesRepositoryImpl internal constructor(
             return emptyList()
         }
 
-        if (!NetworkUtils.isOnline(context)) {
+        if (!connectivity.canUseServer()) {
             LoggingManager.w("SeriesRepo", "Offline; skipping network fetch for query=$query")
             throw IOException("Offline")
         }
 
         val api =
-            KavitaApiFactory.createAuthenticated(config)
+            apis.createAuthenticated(config)
 
         val filterDto = query.toFilterV2Dto()
         val response =
@@ -82,12 +82,12 @@ class SeriesRepositoryImpl internal constructor(
             return emptyList()
         }
 
-        if (!NetworkUtils.isOnline(context)) {
+        if (!connectivity.canUseServer()) {
             throw IOException("Offline")
         }
 
         val api =
-            KavitaApiFactory.createAuthenticated(config)
+            apis.createAuthenticated(config)
 
         val response =
             api.getOnDeckSeries(
@@ -115,12 +115,12 @@ class SeriesRepositoryImpl internal constructor(
             return emptyList()
         }
 
-        if (!NetworkUtils.isOnline(context)) {
+        if (!connectivity.canUseServer()) {
             throw IOException("Offline")
         }
 
         val api =
-            KavitaApiFactory.createAuthenticated(config)
+            apis.createAuthenticated(config)
 
         val response =
             api.getRecentlyUpdatedSeries(
@@ -145,12 +145,12 @@ class SeriesRepositoryImpl internal constructor(
             return emptyList()
         }
 
-        if (!NetworkUtils.isOnline(context)) {
+        if (!connectivity.canUseServer()) {
             throw IOException("Offline")
         }
 
         val api =
-            KavitaApiFactory.createAuthenticated(config)
+            apis.createAuthenticated(config)
 
         val filter =
             FilterV2Dto(
@@ -192,12 +192,12 @@ class SeriesRepositoryImpl internal constructor(
             return emptyList()
         }
 
-        if (!NetworkUtils.isOnline(context)) {
+        if (!connectivity.canUseServer()) {
             throw IOException("Offline")
         }
 
         val api =
-            KavitaApiFactory.createAuthenticated(config)
+            apis.createAuthenticated(config)
 
         val filter =
             FilterV2Dto(
@@ -240,12 +240,12 @@ class SeriesRepositoryImpl internal constructor(
             return emptyList()
         }
 
-        if (!NetworkUtils.isOnline(context)) {
+        if (!connectivity.canUseServer()) {
             throw IOException("Offline")
         }
 
         val api =
-            KavitaApiFactory.createAuthenticated(config)
+            apis.createAuthenticated(config)
 
         val filter =
             FilterV2Dto(
@@ -297,12 +297,12 @@ class SeriesRepositoryImpl internal constructor(
             return emptyList()
         }
 
-        if (!NetworkUtils.isOnline(context)) {
+        if (!connectivity.canUseServer()) {
             throw IOException("Offline")
         }
 
         val api =
-            KavitaApiFactory.createAuthenticated(config)
+            apis.createAuthenticated(config)
 
         val filter =
             FilterV2Dto(
@@ -339,12 +339,12 @@ class SeriesRepositoryImpl internal constructor(
             return emptyList()
         }
 
-        if (!NetworkUtils.isOnline(context)) {
+        if (!connectivity.canUseServer()) {
             throw IOException("Offline")
         }
 
         val api =
-            KavitaApiFactory.createAuthenticated(config)
+            apis.createAuthenticated(config)
 
         val filter =
             FilterV2Dto(

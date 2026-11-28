@@ -40,9 +40,12 @@ private fun readCaCertificate(bytes: ByteArray): X509Certificate {
 internal fun HttpUrl.isSameOrigin(other: HttpUrl): Boolean = scheme == other.scheme && host == other.host && port == other.port
 
 /** Calls to the server [config] points to: a Kavita server as it is, a Grimmory server through its sign-in. */
-internal fun OkHttpClient.forServer(config: ServerConfig): Call.Factory =
+internal fun OkHttpClient.forServer(
+    config: ServerConfig,
+    grimmory: GrimmoryServers,
+): Call.Factory =
     when (config) {
-        is GrimmoryConfig -> GrimmoryServers.callsFor(this, config)
+        is GrimmoryConfig -> grimmory.callsFor(this, config)
         is KavitaConfig -> forServerCa(config)
     }
 

@@ -10,43 +10,15 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.converter.scalars.ScalarsConverterFactory
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-object KavitaApiFactory {
-    private const val DEFAULT_TIMEOUT_SECONDS = 30L
-
-    // An unreachable server (e.g. a home server on mobile data) should be noticed quickly.
-    private const val CONNECT_TIMEOUT_SECONDS = 8L
-
-    private val moshi: Moshi by lazy { Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build() }
-
-    private fun baseRetrofitBuilder(
-        baseUrl: String,
-        client: Call.Factory,
-    ): Retrofit.Builder =
-        Retrofit
-            .Builder()
-            .baseUrl(if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/")
-            .callFactory(client)
-            .addConverterFactory(ScalarsConverterFactory.create())
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-
-    fun createUnauthenticated(baseUrl: String): KavitaApi {
-        val client =
-            OkHttpClient
-                .Builder()
-                .addInterceptor(NetworkLoggingInterceptor)
-                .callTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .connectTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .readTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .writeTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .build()
-
-        val retrofit = baseRetrofitBuilder(baseUrl, client).build()
-        return retrofit.create(KavitaApi::class.java)
-    }
-
+/**
+ * The Kavita API of the server the app is set up for. One client is kept for each set of settings, and what happens to its
+ * calls is reported to [reachability], so the app learns whether the server answers from its own traffic.
+ */
+class KavitaApis(
+    private val reachability: ServerReachability,
+) {
     /** The clients in use, by what they were made for. A client keeps its connections, so every call must not make its own. */
     private val clients =
         object : LinkedHashMap<ClientKey, KavitaApi>(CACHED_CLIENTS, LOAD_FACTOR, true) {
@@ -96,30 +68,39 @@ object KavitaApiFactory {
                 chain.proceed(newRequest)
             }
 
-        val reachabilityInterceptor =
-            Interceptor { chain ->
-                try {
-                    chain.proceed(chain.request()).also { ServerReachability.markReachable() }
-                } catch (error: IOException) {
-                    if (ServerReachability.isConnectFailure(error)) ServerReachability.markUnreachable()
-                    throw error
-                }
-            }
-
         val client =
             shared
                 .newBuilder()
-                .addInterceptor(reachabilityInterceptor)
+                .addInterceptor(reachability.interceptor())
                 .addInterceptor(apiKeyInterceptor)
                 .addInterceptor(NetworkLoggingInterceptor)
                 .followRedirects(followRedirects)
                 .addNetworkInterceptor(CrossHostApiKeyGuard)
                 .build()
 
-        val retrofit = baseRetrofitBuilder(config.serverUrl, client.forServer(config)).build()
+        val retrofit = baseRetrofitBuilder(config.serverUrl, client.forServerCa(config)).build()
         return retrofit.create(KavitaApi::class.java)
     }
 
-    private const val CACHED_CLIENTS = 4
-    private const val LOAD_FACTOR = 0.75f
+    private companion object {
+        const val DEFAULT_TIMEOUT_SECONDS = 30L
+
+        // An unreachable server (e.g. a home server on mobile data) should be noticed quickly.
+        const val CONNECT_TIMEOUT_SECONDS = 8L
+        const val CACHED_CLIENTS = 4
+        const val LOAD_FACTOR = 0.75f
+
+        val moshi: Moshi by lazy { Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build() }
+
+        fun baseRetrofitBuilder(
+            baseUrl: String,
+            client: Call.Factory,
+        ): Retrofit.Builder =
+            Retrofit
+                .Builder()
+                .baseUrl(if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/")
+                .callFactory(client)
+                .addConverterFactory(ScalarsConverterFactory.create())
+                .addConverterFactory(MoshiConverterFactory.create(moshi))
+    }
 }

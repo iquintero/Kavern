@@ -24,11 +24,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.network.grimmory.GrimmoryHttpException
-import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.sync.ProgressSyncWorker
 import com.iquintero.kavern.core.util.runCatchingCancellable
+import com.iquintero.kavern.ui.common.LocalSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,7 +43,9 @@ internal fun GrimmorySignInPrompt(
     config: GrimmoryConfig,
     appPreferences: AppPreferences,
 ) {
-    val username by GrimmoryServers.signInRequired.collectAsState()
+    val session = LocalSession.current
+    val username by session.app.grimmory.signInRequired
+        .collectAsState()
     var later by remember { mutableStateOf(false) }
     val name = username
     if (name == null || later) return
@@ -85,10 +87,10 @@ internal fun GrimmorySignInPrompt(
                     busy = true
                     error = null
                     scope.launch {
-                        val outcome = runCatchingCancellable { withContext(Dispatchers.IO) { GrimmoryServers.signIn(config.copy(username = name), password) } }
+                        val outcome = runCatchingCancellable { withContext(Dispatchers.IO) { session.app.grimmory.signIn(config.copy(username = name), password) } }
                         busy = false
                         outcome
-                            .onSuccess { ProgressSyncWorker.enqueue(context, appPreferences.profile) }
+                            .onSuccess { ProgressSyncWorker.enqueue(context, appPreferences.profile, session.network) }
                             .onFailure { error = it.messageRes() }
                     }
                 },

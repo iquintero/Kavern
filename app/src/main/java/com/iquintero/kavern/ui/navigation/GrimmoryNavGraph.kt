@@ -8,7 +8,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.di.SessionContainer
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.ReaderRepository
@@ -35,18 +35,19 @@ private const val EPUB_FORMAT = 3
 @Suppress("LongMethod")
 internal fun NavGraphBuilder.grimmoryGraph(
     navController: NavHostController,
-    appPreferences: AppPreferences,
+    session: SessionContainer,
     config: GrimmoryConfig,
-    authRepository: AuthRepository,
-    readerRepository: ReaderRepository,
-    cacheManager: CacheManager,
 ) {
+    val appPreferences = session.preferences
+    val authRepository = session.authRepository
+    val readerRepository = session.readerRepository
+    val cacheManager = session.cacheManager
     val openBook = { id: Int -> navController.navigate("$BOOK_ROUTE/$id") }
     val openSettings = { navController.navigate(MainScreen.SETTINGS_ROUTE) }
 
     composable(MainScreen.Home.route) {
-        val books = remember(config) { GrimmoryBooks.of(config) }
-        val downloads = remember(appPreferences) { GrimmoryDownloads(appPreferences) }
+        val books = remember(config) { session.grimmoryBooks(config) }
+        val downloads = remember(session) { session.grimmoryDownloads() }
         GrimmoryHomeScreen(
             books = books,
             downloads = downloads,
@@ -56,8 +57,8 @@ internal fun NavGraphBuilder.grimmoryGraph(
         )
     }
     composable(MainScreen.LibraryV2.route) {
-        val books = remember(config) { GrimmoryBooks.of(config) }
-        val downloads = remember(appPreferences) { GrimmoryDownloads(appPreferences) }
+        val books = remember(config) { session.grimmoryBooks(config) }
+        val downloads = remember(session) { session.grimmoryDownloads() }
         GrimmoryLibraryScreen(
             books = books,
             downloads = downloads,
@@ -67,12 +68,12 @@ internal fun NavGraphBuilder.grimmoryGraph(
         )
     }
     composable(MainScreen.History.route) {
-        val books = remember(config) { GrimmoryBooks.of(config) }
+        val books = remember(config) { session.grimmoryBooks(config) }
         GrimmoryHistoryScreen(books = books, readerRepository = readerRepository, onOpenBook = openBook, onBack = { navController.popBackStack() })
     }
     composable(MainScreen.Downloads.route) {
-        val books = remember(config) { GrimmoryBooks.of(config) }
-        val downloads = remember(appPreferences) { GrimmoryDownloads(appPreferences) }
+        val books = remember(config) { session.grimmoryBooks(config) }
+        val downloads = remember(session) { session.grimmoryDownloads() }
         GrimmoryDownloadsScreen(books = books, downloads = downloads, onOpenBook = openBook)
     }
     composable(
@@ -80,8 +81,8 @@ internal fun NavGraphBuilder.grimmoryGraph(
         arguments = listOf(navArgument("name") { type = NavType.StringType }),
     ) { entry ->
         val name = entry.arguments?.getString("name") ?: return@composable
-        val books = remember(config) { GrimmoryBooks.of(config) }
-        val downloads = remember(appPreferences) { GrimmoryDownloads(appPreferences) }
+        val books = remember(config) { session.grimmoryBooks(config) }
+        val downloads = remember(session) { session.grimmoryDownloads() }
         GrimmorySeriesScreen(name = name, books = books, downloads = downloads, onOpenBook = openBook, onBack = { navController.popBackStack() })
     }
     composable(
@@ -89,8 +90,8 @@ internal fun NavGraphBuilder.grimmoryGraph(
         arguments = listOf(navArgument("bookId") { type = NavType.IntType }),
     ) { entry ->
         val bookId = entry.arguments?.getInt("bookId") ?: return@composable
-        val books = remember(config) { GrimmoryBooks.of(config) }
-        val downloads = remember(appPreferences) { GrimmoryDownloads(appPreferences) }
+        val books = remember(config) { session.grimmoryBooks(config) }
+        val downloads = remember(session) { session.grimmoryDownloads() }
         GrimmoryBookScreen(
             bookId = bookId,
             books = books,

@@ -1,6 +1,6 @@
 package com.iquintero.kavern.core.network.grimmory
 
-import com.iquintero.kavern.core.network.ServerReachability
+import com.iquintero.kavern.core.network.ServerConnection
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -8,7 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.io.IOException
@@ -47,20 +46,12 @@ class GrimmoryCatalogTest {
     // What the app does when the library cannot be asked for: the kept copy is used at once, and nothing waits for a connection.
 
     private var time = 1_000_000L
-    private var online = true
+    private var connection = ServerConnection.Unknown
     private val queued = mutableListOf<Runnable>()
     private val kept = mutableListOf<File>()
 
-    @Before
-    fun freshReachability() {
-        ServerReachability.setClockForTesting { time }
-        ServerReachability.reset()
-    }
-
     @After
     fun cleanUp() {
-        ServerReachability.setClockForTesting(System::currentTimeMillis)
-        ServerReachability.reset()
         kept.forEach { it.delete() }
     }
 
@@ -96,7 +87,7 @@ class GrimmoryCatalogTest {
     ) = GrimmoryCatalog(
         GrimmoryClient(server.client, server.client, origin, GrimmoryAccount("reader", "x"), now = { time }),
         store,
-        online = { online },
+        connection = { connection },
         clock = { time },
         background = { queued += it },
     )
@@ -105,7 +96,7 @@ class GrimmoryCatalogTest {
 
     @Test
     fun `without a connection the kept copy is used and the server is not asked`() {
-        online = false
+        connection = ServerConnection.NoNetwork
         val server = lost()
         val catalog = catalogOf(server, keptCopy())
         assertEquals("Kept", catalog.books().single().title)
@@ -115,7 +106,7 @@ class GrimmoryCatalogTest {
 
     @Test
     fun `a server known to be out of reach is not asked either`() {
-        ServerReachability.markUnreachable()
+        connection = ServerConnection.ServerUnreachable
         val server = answering()
         val catalog = catalogOf(server, keptCopy())
         assertEquals("Kept", catalog.books().single().title)
@@ -126,7 +117,7 @@ class GrimmoryCatalogTest {
 
     @Test
     fun `without a connection and without a kept copy there is nothing to show`() {
-        online = false
+        connection = ServerConnection.NoNetwork
         assertThrows(IOException::class.java) { catalogOf(lost(), null).books() }
     }
 
@@ -201,7 +192,7 @@ class GrimmoryCatalogTest {
     @Test
     fun `nothing changes for a screen that asks again and learns nothing new`() {
         val catalog = catalogOf(lost(), keptCopy())
-        online = false
+        connection = ServerConnection.NoNetwork
         catalog.booksQuickly()
         val version = catalog.version.value
         repeat(5) { catalog.booksQuickly() }
@@ -210,7 +201,7 @@ class GrimmoryCatalogTest {
 
     @Test
     fun `a server known to answer is asked and waited for`() {
-        ServerReachability.markReachable()
+        connection = ServerConnection.Connected
         val server = answering(title = "Fresh")
         val catalog = catalogOf(server, keptCopy())
         assertEquals("Fresh", catalog.booksQuickly().single().title)
@@ -227,7 +218,7 @@ class GrimmoryCatalogTest {
 
     @Test
     fun `books just loaded are not asked for again`() {
-        ServerReachability.markReachable()
+        connection = ServerConnection.Connected
         val server = answering()
         val catalog = catalogOf(server, null)
         catalog.books()
@@ -238,7 +229,7 @@ class GrimmoryCatalogTest {
 
     @Test
     fun `a held book can be found while the server is being asked`() {
-        ServerReachability.markReachable()
+        connection = ServerConnection.Connected
         var found: String? = "not looked for"
         lateinit var catalog: GrimmoryCatalog
         val server =

@@ -3,9 +3,9 @@ package com.iquintero.kavern.data.repository
 import android.content.Context
 import com.iquintero.kavern.core.downloadv2.DownloadPaths
 import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
-import com.iquintero.kavern.core.network.KavitaApiFactory
+import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.ServerReachability
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaProfile
 import com.iquintero.kavern.core.sync.ProgressSyncWorker
@@ -89,6 +89,9 @@ internal fun planProgressSync(
 class ReaderRepositoryImpl(
     private val context: Context,
     private val appPreferences: AppPreferences,
+    private val apis: KavitaApis,
+    private val connectivity: ServerConnectivity,
+    private val network: NetworkMonitor,
     private val readerDao: ReaderDao,
     private val downloadV2Dao: DownloadV2Dao? = null,
     /** The name of a series from what was listed before, for a title when the server cannot be asked. */
@@ -279,7 +282,7 @@ class ReaderRepositoryImpl(
 
         if (!isOnlineAllowed()) {
             readerDao.upsertLocalProgress(progressWithTs.toEntity())
-            ProgressSyncWorker.enqueue(context, appPreferences.profile)
+            ProgressSyncWorker.enqueue(context, appPreferences.profile, network)
             return
         }
 
@@ -294,7 +297,7 @@ class ReaderRepositoryImpl(
         }
         if (result == ProgressUploadResult.RetryableFailure) {
             // The current worker may already have read its batch.
-            ProgressSyncWorker.enqueue(context, appPreferences.profile, followUp = true)
+            ProgressSyncWorker.enqueue(context, appPreferences.profile, network, followUp = true)
         }
 
         maybeDeleteAfterCompletion(progressWithTs, totalPages)
@@ -309,7 +312,7 @@ class ReaderRepositoryImpl(
                 progress
             }
         readerDao.upsertLocalProgress(progressWithTs.toEntity())
-        ProgressSyncWorker.enqueue(context, appPreferences.profile)
+        ProgressSyncWorker.enqueue(context, appPreferences.profile, network)
     }
 
     /** Kavita builds reading sessions itself from the progress it is sent, so there is nothing to record or upload here. */
@@ -656,7 +659,7 @@ class ReaderRepositoryImpl(
             if (!appPreferences.isActiveSession()) return true
             // Once the server is found unreachable (e.g. a home server on mobile data) every further row would only
             // wait for the same timeout, so stop and leave them for the next attempt.
-            if (ServerReachability.isUnreachable()) return false
+            if (!connectivity.canUseServer()) return false
             if (!syncStoredProgress(api, localEntity)) needsRetry = true
         }
         return !needsRetry
@@ -748,7 +751,7 @@ class ReaderRepositoryImpl(
         check(config.isConfigured) { "Not authenticated" }
         if (!isOnlineAllowed()) throw IOException("Offline")
 
-        return KavitaApiFactory.createAuthenticated(config)
+        return apis.createAuthenticated(config)
     }
 
     private suspend fun readDownloadedHtml(path: String): String? = downloadStorageManager.readText(path)
@@ -812,10 +815,7 @@ class ReaderRepositoryImpl(
     ): File? = downloadStorageManager.fileForReading(path, "archive-reader", "chapter-$chapterId.cbz")
 
     // "Online" also means the server answered recently: on mobile data a home server just hangs until it times out.
-    private fun isOnlineAllowed(): Boolean =
-        NetworkMonitor
-            .getInstance(context, appPreferences)
-            .status.value.isOnlineAllowed && !ServerReachability.isUnreachable()
+    private fun isOnlineAllowed(): Boolean = connectivity.canUseServer()
 
     private suspend fun getOfflineBookInfo(chapterId: Int): ReaderBookInfo? {
         val items = downloadV2Dao?.getItemsForChapter(chapterId).orEmpty()

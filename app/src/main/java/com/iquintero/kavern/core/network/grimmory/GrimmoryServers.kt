@@ -1,16 +1,15 @@
 package com.iquintero.kavern.core.network.grimmory
 
 import com.iquintero.kavern.core.network.NetworkLoggingInterceptor
-import com.iquintero.kavern.core.network.ServerReachability
+import com.iquintero.kavern.core.network.ServerConnection
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.network.forServerCa
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -19,8 +18,9 @@ internal class GrimmoryServer(
     val client: GrimmoryClient,
     val account: GrimmoryAccount,
     store: java.io.File? = null,
+    connection: () -> ServerConnection = { ServerConnection.Unknown },
 ) {
-    val catalog = GrimmoryCatalog(client, store, online = { GrimmoryServers.online() })
+    val catalog = GrimmoryCatalog(client, store, connection)
     val epubs = GrimmoryEpubs(client)
     val reading by lazy { GrimmoryReading(this) }
     val sessions by lazy { GrimmorySessions(client, catalog) }
@@ -30,38 +30,24 @@ internal class GrimmoryServer(
  * Hands out the servers and the calls for them. One [GrimmoryServer] is kept per server and login, so that the sign-in
  * and the loaded library are shared by everything in the app that talks to it instead of starting over on every request.
  */
-internal object GrimmoryServers {
-    private const val TIMEOUT_SECONDS = 30L
-
-    /**
-     * A connect that gets no answer is given up after this long. A name can have several addresses and each is tried in turn,
-     * so they must all fit in [TIMEOUT_SECONDS]: otherwise the call times out first and is not taken for a lost connection.
-     */
-    private const val CONNECT_TIMEOUT_SECONDS = 5L
-
+internal class GrimmoryServers(
     /** What every call to the server shows about whether it can be reached, so the icon and the lists agree with the calls. */
-    private val ReportReachability =
-        Interceptor { chain ->
-            try {
-                chain.proceed(chain.request()).also { ServerReachability.markReachable() }
-            } catch (error: IOException) {
-                if (ServerReachability.isConnectFailure(error)) ServerReachability.markUnreachable()
-                throw error
-            }
-        }
-
+    private val connectivity: ServerConnectivity,
+    /** A folder the app can keep what it has learned of the servers in. */
+    private val storage: java.io.File? = null,
+    /**
+     * Where the tokens of an account are kept. The tokens change every time they are renewed, so they are not part of the saved
+     * configuration: it holds only who is signed in, and the servers here are found by that.
+     */
+    private val tokenStores: ((serverUrl: String, username: String, dropPassword: () -> Unit) -> GrimmoryTokenStore)? = null,
+    /** Called when an older save's password has been used to sign in once, and can be removed from what is saved. */
+    private val passwordDropped: (serverUrl: String, username: String) -> Unit = { _, _ -> },
+) {
     private data class Key(
         val url: String,
         val username: String,
         val ca: String?,
     )
-
-    /**
-     * Where the tokens of an account are kept, set when the app starts. The tokens change every time they are renewed, so they
-     * are not part of the saved configuration: it holds only who is signed in, and the servers here are found by that.
-     */
-    @Volatile
-    var tokenStores: ((serverUrl: String, username: String, dropPassword: () -> Unit) -> GrimmoryTokenStore)? = null
 
     private val signInNeeded = MutableStateFlow<String?>(null)
 
@@ -76,19 +62,11 @@ internal object GrimmoryServers {
 
     private val servers = ConcurrentHashMap<Key, GrimmoryServer>()
 
-    /** Whether the device may use the network at all. Set when the app starts, from what the app knows of the connection. */
-    @Volatile
-    var online: () -> Boolean = { true }
-
-    /** A folder the app can keep what it has learned of the servers in. Set when the app starts. */
-    @Volatile
-    var storage: java.io.File? = null
-
     /** The client every call to a Grimmory server is made with. */
     internal fun plainClient(): OkHttpClient =
         OkHttpClient
             .Builder()
-            .addInterceptor(ReportReachability)
+            .addInterceptor(connectivity.reachability.interceptor())
             .addInterceptor(NetworkLoggingInterceptor)
             // A redirect is never followed by the client itself: the login and the files carry the user's credentials.
             .followRedirects(false)
@@ -116,20 +94,14 @@ internal object GrimmoryServers {
                     onSignInRequired = { required -> signInNeeded.value = if (required) account.username else signInNeeded.value.takeUnless { it == account.username } },
                 )
             val name = "books-" + Integer.toHexString((config.serverUrl + "|" + account.username).hashCode()) + ".json"
-            GrimmoryServer(client, account, storage?.resolve(name))
+            GrimmoryServer(client, account, storage?.resolve(name)) { connectivity.current() }
         }
     }
-
-    /** Called when an older save's password has been used to sign in once, and can be removed from what is saved. */
-    @Volatile
-    var passwordDropped: ((serverUrl: String, username: String) -> Unit)? = null
 
     private fun dropSavedPassword(
         serverUrl: String,
         username: String,
-    ) {
-        passwordDropped?.invoke(serverUrl, username)
-    }
+    ) = passwordDropped(serverUrl, username)
 
     fun callsFor(
         app: OkHttpClient,
@@ -179,5 +151,14 @@ internal object GrimmoryServers {
         if (signInNeeded.value == username) signInNeeded.value = null
     }
 
-    private const val HTTP_UNAUTHORIZED = 401
+    private companion object {
+        const val TIMEOUT_SECONDS = 30L
+
+        /**
+         * A connect that gets no answer is given up after this long. A name can have several addresses and each is tried in turn,
+         * so they must all fit in [TIMEOUT_SECONDS]: otherwise the call times out first and is not taken for a lost connection.
+         */
+        const val CONNECT_TIMEOUT_SECONDS = 5L
+        const val HTTP_UNAUTHORIZED = 401
+    }
 }

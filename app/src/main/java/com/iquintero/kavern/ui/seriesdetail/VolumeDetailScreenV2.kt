@@ -46,25 +46,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.iquintero.kavern.core.downloadv2.DownloadManagerV2
 import com.iquintero.kavern.core.downloadv2.DownloadRequestV2
 import com.iquintero.kavern.core.downloadv2.strategies.ChapterImageArchiveDownloadStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.DownloadApiStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.EpubDownloadStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.network.NetworkUtils
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.ReaderProgressDto
-import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.mapper.flattenToc
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.repository.ReaderRepository
 import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.DownloadStateResolver
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.seriesCoverUrl
 import com.iquintero.kavern.ui.common.volumeCoverUrl
 import com.iquintero.kavern.ui.reader.model.ReaderReturn
@@ -85,10 +82,8 @@ fun VolumeDetailScreenV2(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val downloadDao =
-        remember(context.applicationContext, appPreferences.profile) {
-            KavernDatabase.getInstance(context.applicationContext, appPreferences.profile).downloadV2Dao()
-        }
+    val session = LocalSession.current
+    val downloadDao = remember(session) { session.database.downloadV2Dao() }
     val chapterDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
     val payload = remember(appPreferences.profile, volumeId) { VolumeDetailCache.get(appPreferences.profile, volumeId) }
     val config by appPreferences.kavitaConfigFlow.collectAsState(
@@ -112,52 +107,7 @@ fun VolumeDetailScreenV2(
     val pageTitleCache = remember(volumeId) { mutableStateMapOf<Int, Map<Int, String>>() }
     val scope = rememberCoroutineScope()
     val selectedChapterId = selectedChapter?.id
-    val downloadManagerV2 =
-        remember(context.applicationContext) {
-            val epubStrategy =
-                EpubDownloadStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                )
-            val pdfStrategy =
-                PdfDownloadStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                )
-            val imageStrategy =
-                ChapterImageArchiveDownloadStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                    key = ChapterImageArchiveDownloadStrategyV2.FORMAT_IMAGE,
-                )
-            val archiveStrategy =
-                ChapterImageArchiveDownloadStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                    key = ChapterImageArchiveDownloadStrategyV2.FORMAT_ARCHIVE,
-                )
-            val downloadStrategy =
-                DownloadApiStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                )
-            DownloadManagerV2(
-                appPreferences = appPreferences,
-                strategies =
-                    listOf(
-                        epubStrategy,
-                        pdfStrategy,
-                        imageStrategy,
-                        archiveStrategy,
-                        downloadStrategy,
-                    ).associateBy { it.key },
-            )
-        }
+    val downloadManagerV2 = session.downloads
 
     if (payload == null) {
         if (LoggingManager.isDebugEnabled()) {
@@ -191,7 +141,7 @@ fun VolumeDetailScreenV2(
             }
             val cfg = appPreferences.kavitaConfigFlow.first()
             if (cfg.isConfigured) {
-                val api = KavitaApiFactory.createAuthenticated(cfg)
+                val api = session.kavitaApis.createAuthenticated(cfg)
                 val resp = api.getVolumeById(volumeId)
                 if (resp.isSuccessful) {
                     resp.body()?.let { updated ->
@@ -230,7 +180,7 @@ fun VolumeDetailScreenV2(
         if (!config.isConfigured) return@LaunchedEffect
         val pages = chapter.pages ?: 0
         if (pages <= 0) return@LaunchedEffect
-        val api = KavitaApiFactory.createAuthenticated(config)
+        val api = session.kavitaApis.createAuthenticated(config)
         val tocResponse = api.getBookChapters(chapter.id)
         if (!tocResponse.isSuccessful) return@LaunchedEffect
         val tocItems = tocResponse.body().orEmpty().flatMap { flattenToc(it) }
@@ -517,7 +467,7 @@ fun VolumeDetailScreenV2(
                             }
                             val markRead = pageNum > (chapter.pagesRead ?: 0)
                             scope.launch {
-                                val api = KavitaApiFactory.createAuthenticated(config)
+                                val api = session.kavitaApis.createAuthenticated(config)
                                 val resp =
                                     api.setReaderProgress(
                                         ReaderProgressDto(
@@ -568,7 +518,7 @@ fun VolumeDetailScreenV2(
                             }
                         },
                         onOpenPage = { chapter, page ->
-                            if ((offlineMode || !NetworkUtils.isOnline(context)) && !pdfDownloaded && !downloadedPages.contains(page)) {
+                            if ((offlineMode || !session.connectivity.canUseServer()) && !pdfDownloaded && !downloadedPages.contains(page)) {
                                 Toast
                                     .makeText(
                                         context,
@@ -853,7 +803,7 @@ fun VolumeDetailScreenV2(
                                         return@OutlinedButton
                                     }
                                     scope.launch {
-                                        val api = KavitaApiFactory.createAuthenticated(config)
+                                        val api = session.kavitaApis.createAuthenticated(config)
                                         val resp =
                                             api.setReaderProgress(
                                                 ReaderProgressDto(
@@ -933,7 +883,7 @@ fun VolumeDetailScreenV2(
                                         return@OutlinedButton
                                     }
                                     scope.launch {
-                                        val api = KavitaApiFactory.createAuthenticated(config)
+                                        val api = session.kavitaApis.createAuthenticated(config)
                                         val resp =
                                             api.setReaderProgress(
                                                 ReaderProgressDto(

@@ -46,11 +46,11 @@ import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
-import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.ui.common.LoadingIndicator
+import com.iquintero.kavern.ui.common.LocalSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -82,10 +82,7 @@ fun SettingsDownloadScreen(
     var showLocationConfirmDialog by remember { mutableStateOf(false) }
     var migrationInProgress by remember { mutableStateOf(false) }
 
-    val database =
-        remember(appPreferences.profile) {
-            KavernDatabase.getInstance(context, appPreferences.profile)
-        }
+    val database = LocalSession.current.database
     val downloadV2Dao = database.downloadV2Dao()
     val downloadStorageManager =
         remember {

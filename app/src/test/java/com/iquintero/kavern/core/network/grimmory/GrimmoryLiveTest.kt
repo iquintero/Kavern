@@ -1,5 +1,6 @@
 package com.iquintero.kavern.core.network.grimmory
 
+import com.iquintero.kavern.core.network.testConnectivity
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -14,7 +15,7 @@ class GrimmoryLiveTest {
         val user = System.getenv("GRIMMORY_USER")
         val pass = System.getenv("GRIMMORY_PASS")
         assumeTrue("GRIMMORY_URL, GRIMMORY_USER and GRIMMORY_PASS are not set", !url.isNullOrBlank() && !user.isNullOrBlank() && !pass.isNullOrBlank())
-        return GrimmoryServers.serverFor(GrimmoryConfig(serverUrl = url!!, username = user!!, accountId = 1, password = pass!!))
+        return GrimmoryServers(testConnectivity()).serverFor(GrimmoryConfig(serverUrl = url!!, username = user!!, accountId = 1, password = pass!!))
     }
 
     @Test

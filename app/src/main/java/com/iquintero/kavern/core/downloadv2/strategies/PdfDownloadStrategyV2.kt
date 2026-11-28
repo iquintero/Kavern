@@ -6,10 +6,10 @@ import com.iquintero.kavern.core.downloadv2.DownloadRequestV2
 import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
 import com.iquintero.kavern.core.downloadv2.DownloadStrategyV2
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.KavitaApiFactory
+import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.NetworkLoggingInterceptor
-import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.forServer
+import com.iquintero.kavern.core.network.ServerConnectivity
+import com.iquintero.kavern.core.network.forServerCa
 import com.iquintero.kavern.core.network.guardApiKey
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
@@ -25,6 +25,8 @@ class PdfDownloadStrategyV2(
     private val appContext: Context,
     private val downloadDao: DownloadV2Dao,
     private val appPreferences: AppPreferences,
+    private val apis: KavitaApis,
+    private val connectivity: ServerConnectivity,
 ) : DownloadStrategyV2 {
     override val key: String = FORMAT_PDF
 
@@ -97,8 +99,7 @@ class PdfDownloadStrategyV2(
         if (job.status != DownloadJobV2Entity.STATUS_RUNNING) return
         val chapterId = job.chapterId ?: return
         val offlineMode = appPreferences.offlineModeFlow.first()
-        val networkStatus = NetworkMonitor.getInstance(appContext, appPreferences).status.value
-        if (offlineMode || !networkStatus.isOnlineAllowed) {
+        if (offlineMode || !connectivity.deviceOnline()) {
             failJob(job, "Offline mode")
             return
         }
@@ -110,7 +111,7 @@ class PdfDownloadStrategyV2(
         var seriesId = job.seriesId
         var volumeId = job.volumeId
         if (seriesId == null || volumeId == null) {
-            val api = KavitaApiFactory.createAuthenticated(config)
+            val api = apis.createAuthenticated(config)
             val info = api.getBookInfo(chapterId).body()
             if (seriesId == null) seriesId = info?.seriesId
             if (volumeId == null) volumeId = info?.volumeId
@@ -133,7 +134,7 @@ class PdfDownloadStrategyV2(
                     .addHeader("x-api-key", config.apiKey)
                     .get()
                     .build()
-            httpClient.forServer(config).newCall(request).execute().use { response ->
+            httpClient.forServerCa(config).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     failJob(job, "HTTP ${response.code}")
                     return

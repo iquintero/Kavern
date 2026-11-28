@@ -73,19 +73,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.downloadv2.DownloadManagerV2
 import com.iquintero.kavern.core.downloadv2.DownloadPaths
 import com.iquintero.kavern.core.downloadv2.DownloadRequestV2
 import com.iquintero.kavern.core.downloadv2.strategies.ChapterImageArchiveDownloadStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.DownloadApiStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.EpubDownloadStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2
-import com.iquintero.kavern.core.network.NetworkUtils
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.util.formatBytes
 import com.iquintero.kavern.data.api.dto.MarkVolumeReadDto
-import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.mapper.flattenToc
 import com.iquintero.kavern.domain.model.Format
@@ -93,6 +90,7 @@ import com.iquintero.kavern.ui.browse.utils.PublicationState
 import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.DownloadStateResolver
 import com.iquintero.kavern.ui.common.LoadingIndicator
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.PagedBox
 import com.iquintero.kavern.ui.common.StrongProgressBar
 import com.iquintero.kavern.ui.common.chapterCoverUrl
@@ -128,6 +126,7 @@ fun SeriesDetailScreenV2(
     onConsumeRefreshSignal: () -> Unit = {},
     onBack: () -> Unit,
 ) {
+    val session = LocalSession.current
     val viewModel: SeriesDetailViewModelV2 =
         viewModel(
             factory =
@@ -137,6 +136,8 @@ fun SeriesDetailScreenV2(
                     collectionsRepository,
                     readerRepository,
                     cacheManager,
+                    session.kavitaApis,
+                    session.connectivity,
                 ),
         )
     val uiState by viewModel.state.collectAsState()
@@ -181,10 +182,7 @@ fun SeriesDetailScreenV2(
     val expandedPaths = remember { mutableStateMapOf<String, Boolean>() }
     val specialPageTitleCache = remember(seriesId) { mutableStateMapOf<Int, Map<Int, String>>() }
     val volumeDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
-    val downloadDao =
-        remember(context.applicationContext, appPreferences.profile) {
-            KavernDatabase.getInstance(context.applicationContext, appPreferences.profile).downloadV2Dao()
-        }
+    val downloadDao = remember(session) { session.database.downloadV2Dao() }
     val downloadedItemsBySeries =
         downloadDao
             .observeItemsForSeries(seriesId)
@@ -196,52 +194,7 @@ fun SeriesDetailScreenV2(
             refreshing = isRefreshing,
             onRefresh = { viewModel.reload(forceRefresh = true) },
         )
-    val downloadManagerV2 =
-        remember(context.applicationContext) {
-            val epubStrategy =
-                EpubDownloadStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                )
-            val pdfStrategy =
-                PdfDownloadStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                )
-            val imageStrategy =
-                ChapterImageArchiveDownloadStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                    key = ChapterImageArchiveDownloadStrategyV2.FORMAT_IMAGE,
-                )
-            val archiveStrategy =
-                ChapterImageArchiveDownloadStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                    key = ChapterImageArchiveDownloadStrategyV2.FORMAT_ARCHIVE,
-                )
-            val downloadStrategy =
-                DownloadApiStrategyV2(
-                    appContext = context.applicationContext,
-                    downloadDao = downloadDao,
-                    appPreferences = appPreferences,
-                )
-            DownloadManagerV2(
-                appPreferences = appPreferences,
-                strategies =
-                    listOf(
-                        epubStrategy,
-                        pdfStrategy,
-                        imageStrategy,
-                        archiveStrategy,
-                        downloadStrategy,
-                    ).associateBy { it.key },
-            )
-        }
+    val downloadManagerV2 = session.downloads
     LaunchedEffect(selectedSpecialChapter?.id, offlineMode, config.serverUrl, config.apiKey, config.caCertificate) {
         val chapter = selectedSpecialChapter ?: return@LaunchedEffect
         if (offlineMode) return@LaunchedEffect
@@ -252,7 +205,7 @@ fun SeriesDetailScreenV2(
         val pages = chapter.pages ?: 0
         if (pages <= 0) return@LaunchedEffect
         val api =
-            com.iquintero.kavern.core.network.KavitaApiFactory
+            session.kavitaApis
                 .createAuthenticated(config)
         val tocResponse = api.getBookChapters(chapter.id)
         if (!tocResponse.isSuccessful) return@LaunchedEffect
@@ -875,7 +828,7 @@ fun SeriesDetailScreenV2(
                                                     com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity.STATUS_COMPLETED &&
                                                     isItemPathPresent(item.localPath)
                                             }
-                                        if ((offlineMode || !NetworkUtils.isOnline(context)) && !(isSingleFile && pdfDownloaded) && !pagesDownloaded) {
+                                        if ((offlineMode || !session.connectivity.canUseServer()) && !(isSingleFile && pdfDownloaded) && !pagesDownloaded) {
                                             Toast
                                                 .makeText(
                                                     context,
@@ -1000,7 +953,7 @@ fun SeriesDetailScreenV2(
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         scope.launch {
                                             val api =
-                                                com.iquintero.kavern.core.network.KavitaApiFactory
+                                                session.kavitaApis
                                                     .createAuthenticated(config)
                                             val targetPage = if (pageNum <= 0) 0 else pages
                                             val resp =
@@ -1149,7 +1102,7 @@ fun SeriesDetailScreenV2(
                                             val markRead = pageNum > (target.pagesRead ?: 0)
                                             scope.launch {
                                                 val api =
-                                                    com.iquintero.kavern.core.network.KavitaApiFactory
+                                                    session.kavitaApis
                                                         .createAuthenticated(config)
                                                 val resp =
                                                     api.setReaderProgress(
@@ -1206,7 +1159,7 @@ fun SeriesDetailScreenV2(
                                                 } else {
                                                     false
                                                 }
-                                            if ((offlineMode || !NetworkUtils.isOnline(context)) && !(isSingleFile && pdfDownloaded) && !downloadedPages.contains(page)) {
+                                            if ((offlineMode || !session.connectivity.canUseServer()) && !(isSingleFile && pdfDownloaded) && !downloadedPages.contains(page)) {
                                                 Toast
                                                     .makeText(
                                                         context,
@@ -1642,7 +1595,7 @@ fun SeriesDetailScreenV2(
                                         }
                                         scope.launch {
                                             val api =
-                                                com.iquintero.kavern.core.network.KavitaApiFactory
+                                                session.kavitaApis
                                                     .createAuthenticated(config)
                                             val resp =
                                                 api.markVolumeRead(
@@ -1699,7 +1652,7 @@ fun SeriesDetailScreenV2(
                                         }
                                         scope.launch {
                                             val api =
-                                                com.iquintero.kavern.core.network.KavitaApiFactory
+                                                session.kavitaApis
                                                     .createAuthenticated(config)
                                             val resp =
                                                 api.markVolumeUnread(

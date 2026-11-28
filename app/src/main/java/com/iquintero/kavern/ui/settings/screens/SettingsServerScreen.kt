@@ -47,7 +47,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
 import com.iquintero.kavern.core.network.grimmory.grimmoryLogin
 import com.iquintero.kavern.core.network.grimmory.grimmoryPasswordSecret
 import com.iquintero.kavern.core.network.isSameOrigin
@@ -58,6 +57,7 @@ import com.iquintero.kavern.core.storage.toGrimmory
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.KavitaConnectionException
 import com.iquintero.kavern.domain.repository.KavitaConnectionException.Problem
+import com.iquintero.kavern.ui.common.LocalSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -113,7 +113,8 @@ internal fun SettingsServerScreen(
     var caCertificate by remember { mutableStateOf<String?>(null) }
     var importingCertificate by remember { mutableStateOf(false) }
     val busy = isSaving || importingCertificate
-    val signInRequired by GrimmoryServers.signInRequired.collectAsState()
+    val signInRequired by LocalSession.current.app.grimmory.signInRequired
+        .collectAsState()
     // A saved key is only a Kavita key when what is saved is a Kavita server; a Grimmory login is kept in the same place.
     val hasKavitaKey = isConfigured && !savedGrimmory && storedApiKey.isNotBlank()
     val certificatePicker =

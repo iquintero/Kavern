@@ -105,7 +105,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.NetworkUtils
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.ImageReaderMode
@@ -116,6 +115,7 @@ import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.ReaderTocItem
 import com.iquintero.kavern.domain.repository.ReaderRepository
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.reader.model.ReaderFontOption
 import com.iquintero.kavern.ui.reader.model.fontFaceCss
 import com.iquintero.kavern.ui.reader.model.readerFontOptions
@@ -209,10 +209,11 @@ internal fun ReaderWebView(
 ) {
     if (html.isBlank()) return
     val context = LocalContext.current
+    val session = LocalSession.current
     var loadedContent by remember { mutableStateOf<EpubWebContent?>(null) }
     val content =
         remember(context, html, config, fromOffline, offlineAssetPaths, paged) {
-            EpubWebContent(context, html, config, fromOffline, offlineAssetPaths)
+            EpubWebContent(context, html, config, { session.app.callsFor(KavitaWebResources.client, it) }, fromOffline, offlineAssetPaths)
         }
     val currentContent by rememberUpdatedState(content)
     val currentScrollY by rememberUpdatedState(pendingScrollY)

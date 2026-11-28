@@ -2,11 +2,11 @@ package com.iquintero.kavern.ui.reader.screen
 
 import android.webkit.WebResourceResponse
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
 import com.iquintero.kavern.core.network.isSameOrigin
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.storage.ServerConfig
+import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -14,11 +14,15 @@ import okhttp3.Request
 import java.io.IOException
 import java.security.GeneralSecurityException
 
+/**
+ * Fetches what a book page refers to: its images and styles, from the server it is on. [calls] reaches that server, the way
+ * its kind of server needs.
+ */
 internal class KavitaWebResources(
     private val config: ServerConfig,
+    private val calls: Call.Factory,
 ) {
     private val origin = config.serverUrl.toHttpUrl()
-    private val calls = client.forServer(config)
 
     fun fetch(url: HttpUrl): WebResourceResponse? {
         if (!origin.isSameOrigin(url)) return null
@@ -51,7 +55,8 @@ internal class KavitaWebResources(
         }
     }
 
-    private companion object {
+    companion object {
+        /** The client the calls are made with: it never follows a redirect, which would take the key to another server. */
         val client =
             OkHttpClient
                 .Builder()

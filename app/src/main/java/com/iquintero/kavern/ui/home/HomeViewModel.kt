@@ -8,9 +8,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.cache.LibraryV2CacheKeys
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.NetworkUtils
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
-import com.iquintero.kavern.data.local.db.KavernDatabase
+import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.repository.SeriesRepository
@@ -36,12 +36,11 @@ data class HomeUiState(
 class HomeViewModel(
     private val seriesRepository: SeriesRepository,
     private val cacheManager: CacheManager,
-    private val appPreferences: AppPreferences,
+    private val downloadDao: DownloadV2Dao,
+    private val connectivity: ServerConnectivity,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state
-    private val downloadDao =
-        KavernDatabase.getInstance(appPreferences.appContext, appPreferences.profile).downloadV2Dao()
     private var downloadedItems: List<DownloadedItemV2Entity> = emptyList()
     private var loadJob: Job? = null
 
@@ -64,7 +63,7 @@ class HomeViewModel(
                         recentlyAdded = cached(LibraryV2CacheKeys.HOME_RECENTLY_ADDED),
                     )
                 }
-                if (!NetworkUtils.isOnline(appPreferences.appContext)) {
+                if (!connectivity.canUseServer()) {
                     _state.update { it.copy(isLoading = false, loadFailed = it.sections.isEmpty) }
                     return@launch
                 }
@@ -134,11 +133,12 @@ class HomeViewModel(
         fun provideFactory(
             seriesRepository: SeriesRepository,
             cacheManager: CacheManager,
-            appPreferences: AppPreferences,
+            downloadDao: DownloadV2Dao,
+            connectivity: ServerConnectivity,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
-                    HomeViewModel(seriesRepository, cacheManager, appPreferences)
+                    HomeViewModel(seriesRepository, cacheManager, downloadDao, connectivity)
                 }
             }
     }

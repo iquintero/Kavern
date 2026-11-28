@@ -52,14 +52,14 @@ import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.network.NetworkUtils
+import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.api.dto.ReadHistoryEventDto
 import com.iquintero.kavern.data.api.dto.ReadingHistorySessionDto
 import com.iquintero.kavern.ui.common.LoadingIndicator
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.ServerConnectionIndicator
 import com.iquintero.kavern.ui.common.rememberServerConnection
 import com.iquintero.kavern.ui.common.seriesCoverUrl
@@ -96,6 +96,8 @@ fun HistoryScreen(
     var periodName by rememberSaveable { mutableStateOf(HistoryPeriod.Week.name) }
     val period = HistoryPeriod.valueOf(periodName)
     val context = LocalContext.current
+    val session = LocalSession.current
+    val apis = session.kavitaApis
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(config.serverUrl, config.apiKey, config.caCertificate) {
@@ -104,14 +106,14 @@ fun HistoryScreen(
             error = context.getString(R.string.general_server_or_api_key_not_set)
             return@LaunchedEffect
         }
-        if (!NetworkUtils.isOnline(context)) {
+        if (!session.connectivity.canUseServer()) {
             isLoading = false
             error = context.getString(R.string.general_offline)
             return@LaunchedEffect
         }
         isLoading = true
         error = null
-        when (val result = fetchHistoryPage(context, config, page = 1)) {
+        when (val result = fetchHistoryPage(context, apis, config, page = 1)) {
             is HistoryFetch.Sessions -> data = HistoryData(sessions = result.sessions, nextPage = 2, hasMore = result.hasMore)
             is HistoryFetch.Legacy -> data = HistoryData(legacyEvents = result.events)
             is HistoryFetch.Failed -> error = result.message
@@ -129,7 +131,7 @@ fun HistoryScreen(
     LaunchedEffect(data.nextPage, data.hasMore, needsOlder) {
         if (data.hasMore && !data.loadingMore && needsOlder && data.nextPage <= MAX_AUTO_PAGES) {
             data = data.copy(loadingMore = true)
-            data = loadMoreHistory(context, config, data)
+            data = loadMoreHistory(context, apis, config, data)
         }
     }
 
@@ -166,7 +168,7 @@ fun HistoryScreen(
                             if (!data.loadingMore) {
                                 scope.launch {
                                     data = data.copy(loadingMore = true)
-                                    data = loadMoreHistory(context, config, data)
+                                    data = loadMoreHistory(context, apis, config, data)
                                 }
                             }
                         },
@@ -492,11 +494,12 @@ private sealed interface HistoryFetch {
 
 private suspend fun loadMoreHistory(
     context: Context,
+    apis: KavitaApis,
     config: KavitaConfig,
     current: HistoryData,
 ): HistoryData {
     if (!current.hasMore) return current.copy(loadingMore = false)
-    return when (val result = fetchHistoryPage(context, config, current.nextPage)) {
+    return when (val result = fetchHistoryPage(context, apis, config, current.nextPage)) {
         is HistoryFetch.Sessions ->
             current.copy(
                 sessions = current.sessions + result.sessions,
@@ -511,10 +514,11 @@ private suspend fun loadMoreHistory(
 /** One page of sessions; Kavita 0.8.9 replaced the history route, so older servers fall back to the original one. */
 private suspend fun fetchHistoryPage(
     context: Context,
+    apis: KavitaApis,
     config: KavitaConfig,
     page: Int,
 ): HistoryFetch {
-    val api = KavitaApiFactory.createAuthenticated(config)
+    val api = apis.createAuthenticated(config)
     val libraryIds =
         runCatchingCancellable {
             api
@@ -540,15 +544,16 @@ private suspend fun fetchHistoryPage(
         }
         body == null -> HistoryFetch.Failed(response.exceptionOrNull()?.message)
         body.code() != HTTP_NOT_FOUND -> HistoryFetch.Failed(context.getString(R.string.history_error_http, body.code()))
-        else -> fetchLegacyHistory(context, config)
+        else -> fetchLegacyHistory(context, apis, config)
     }
 }
 
 private suspend fun fetchLegacyHistory(
     context: Context,
+    apis: KavitaApis,
     config: KavitaConfig,
 ): HistoryFetch {
-    val api = KavitaApiFactory.createAuthenticated(config)
+    val api = apis.createAuthenticated(config)
     val userId =
         if (config.userId > 0) {
             config.userId

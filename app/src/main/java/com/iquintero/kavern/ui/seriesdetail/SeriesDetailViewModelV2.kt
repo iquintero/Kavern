@@ -8,8 +8,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.network.NetworkUtils
+import com.iquintero.kavern.core.network.KavitaApis
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.api.dto.ChapterDto
@@ -35,6 +35,8 @@ class SeriesDetailViewModelV2(
     private val collectionsRepository: com.iquintero.kavern.domain.repository.CollectionsRepository,
     private val readerRepository: com.iquintero.kavern.domain.repository.ReaderRepository,
     private val cacheManager: CacheManager,
+    private val apis: KavitaApis,
+    private val connectivity: ServerConnectivity,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SeriesDetailUiStateV2())
     val state: StateFlow<SeriesDetailUiStateV2> = _state
@@ -78,7 +80,7 @@ class SeriesDetailViewModelV2(
                 _state.update { it.copy(collectionError = "Offline mode") }
                 return@launch
             }
-            val api = KavitaApiFactory.createAuthenticated(cfg)
+            val api = apis.createAuthenticated(cfg)
             val result =
                 runCatchingCancellable {
                     if (add) {
@@ -127,7 +129,7 @@ class SeriesDetailViewModelV2(
                 _state.update { it.copy(collectionError = "Offline mode") }
                 return@launch
             }
-            val api = KavitaApiFactory.createAuthenticated(cfg)
+            val api = apis.createAuthenticated(cfg)
             val response =
                 runCatchingCancellable {
                     api.addSeriesToCollection(
@@ -160,7 +162,7 @@ class SeriesDetailViewModelV2(
                 _state.update { it.copy(collectionError = "Offline mode") }
                 return@launch
             }
-            val api = KavitaApiFactory.createAuthenticated(cfg)
+            val api = apis.createAuthenticated(cfg)
             runCatchingCancellable {
                 api.getCollectionsForSeries(seriesId)
             }.onSuccess { resp ->
@@ -192,7 +194,7 @@ class SeriesDetailViewModelV2(
                 _state.update { it.copy(error = "Not configured") }
                 return@launch
             }
-            val api = KavitaApiFactory.createAuthenticated(config)
+            val api = apis.createAuthenticated(config)
             val want = current.wantToRead == true
             val response =
                 if (want) {
@@ -238,7 +240,7 @@ class SeriesDetailViewModelV2(
                 _state.update { it.copy(error = "Not configured") }
                 return@launch
             }
-            val api = KavitaApiFactory.createAuthenticated(config)
+            val api = apis.createAuthenticated(config)
             val response =
                 if (markRead) {
                     api.markSeriesRead(MarkSeriesDto(currentSeriesId))
@@ -275,7 +277,7 @@ class SeriesDetailViewModelV2(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             val offlineMode = appPreferences.offlineModeFlow.first()
-            val isOnline = !offlineMode && NetworkUtils.isOnline(appPreferences.appContext)
+            val isOnline = !offlineMode && connectivity.canUseServer()
             val alwaysRefresh = appPreferences.cacheAlwaysRefreshFlow.first()
             val staleMinutes = appPreferences.cacheStaleMinutesFlow.first()
             val shouldRefresh = forceRefresh || alwaysRefresh
@@ -355,7 +357,7 @@ class SeriesDetailViewModelV2(
             }
 
             try {
-                val api = KavitaApiFactory.createAuthenticated(config)
+                val api = apis.createAuthenticated(config)
                 val errors = mutableListOf<String>()
 
                 // A failing request must not cancel its parent and reach the uncaught handler (the app crashed when the
@@ -565,6 +567,8 @@ class SeriesDetailViewModelV2(
             collectionsRepository: com.iquintero.kavern.domain.repository.CollectionsRepository,
             readerRepository: com.iquintero.kavern.domain.repository.ReaderRepository,
             cacheManager: CacheManager,
+            apis: KavitaApis,
+            connectivity: ServerConnectivity,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
@@ -574,6 +578,8 @@ class SeriesDetailViewModelV2(
                         collectionsRepository,
                         readerRepository,
                         cacheManager,
+                        apis,
+                        connectivity,
                     )
                 }
             }

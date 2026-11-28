@@ -57,6 +57,7 @@ import com.iquintero.kavern.ui.browse.BrowseScreen
 import com.iquintero.kavern.ui.browse.BrowseViewModel
 import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.LoadingIndicator
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.SeriesCoverCard
 import com.iquintero.kavern.ui.common.ServerConnectionIndicator
 import com.iquintero.kavern.ui.common.collectionCoverUrl
@@ -84,6 +85,7 @@ fun LibraryV2Screen(
     initialTagId: Int? = null,
     initialTagName: String? = null,
 ) {
+    val session = LocalSession.current
     val viewModel: LibraryV2ViewModel =
         viewModel(
             factory =
@@ -95,10 +97,14 @@ fun LibraryV2Screen(
                     personRepository,
                     cacheManager,
                     appPreferences,
+                    session.database.downloadV2Dao(),
+                    session.connectivity,
                 ),
         )
     val browseViewModel: BrowseViewModel =
-        viewModel(factory = BrowseViewModel.provideFactory(seriesRepository, appPreferences, cacheManager))
+        viewModel(
+            factory = BrowseViewModel.provideFactory(seriesRepository, appPreferences, cacheManager, session.kavitaApis, session.network, session.database.downloadV2Dao()),
+        )
     val uiState by viewModel.state.collectAsState()
     val browseState by browseViewModel.state.collectAsState()
     var presetApplied by remember { mutableStateOf(false) }

@@ -44,9 +44,8 @@ import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
-import com.iquintero.kavern.data.local.db.KavernDatabase
-import com.iquintero.kavern.data.repository.CollectionsRepositoryImpl
 import com.iquintero.kavern.domain.model.Collection
+import com.iquintero.kavern.ui.common.LocalSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -102,8 +101,9 @@ fun SettingsAdvancedScreen(
     var browsePageSize by remember { mutableStateOf(25) }
     var maxThumbnailsParallel by remember { mutableStateOf(4) }
     var disableBrowseThumbnails by remember { mutableStateOf(false) }
-    val collectionsRepo = remember(context, appPreferences) { CollectionsRepositoryImpl(context, appPreferences) }
-    val downloadV2Dao = remember(appPreferences.profile) { KavernDatabase.getInstance(context, appPreferences.profile).downloadV2Dao() }
+    val session = LocalSession.current
+    val collectionsRepo = remember(session) { session.kavita.collections }
+    val downloadV2Dao = remember(session) { session.database.downloadV2Dao() }
 
     LaunchedEffect(Unit) {
         cacheSizeBytes = cacheManager.getCacheSizeBytes()

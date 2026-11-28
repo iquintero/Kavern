@@ -11,7 +11,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
 import com.iquintero.kavern.core.network.grimmory.grimmorySecret
 import com.iquintero.kavern.core.prefetch.PrefetchPolicy
 import com.iquintero.kavern.domain.model.Collection
@@ -87,6 +86,8 @@ data class ReaderPrefs(
 class AppPreferences(
     private val context: Context,
     private val session: KavitaSession? = null,
+    /** Lets go of what is held for a Grimmory account that is no longer the saved one: who it was, and on which server. */
+    private val forgetGrimmoryAccount: (serverUrl: String, username: String) -> Unit = { _, _ -> },
 ) {
     val appContext: Context
         get() = context.applicationContext
@@ -453,7 +454,7 @@ class AppPreferences(
                     secureStorage.removeKavitaKeys(previousRef)
                     // The tokens of a Grimmory account that is no longer the saved one are not kept.
                     previous.toGrimmory()?.takeIf { it.username != config.toGrimmory()?.username || previous.serverUrl.trimEnd('/') != config.serverUrl.trimEnd('/') }?.let {
-                        GrimmoryServers.forget(previous.serverUrl, it.username)
+                        forgetGrimmoryAccount(previous.serverUrl, it.username)
                     }
                 }
             }

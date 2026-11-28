@@ -1,6 +1,6 @@
 package com.iquintero.kavern.grimmory
 
-import com.iquintero.kavern.core.network.ServerReachability
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.network.grimmory.GrimmoryBook
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServer
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
@@ -38,9 +38,10 @@ internal data class GrimmoryBookDetails(
 internal class GrimmoryBooks(
     private val server: GrimmoryServer,
     private val serverUrl: String,
+    private val connectivity: ServerConnectivity,
 ) {
     /** True while the lists come from what was kept the last time the server answered, because it cannot be reached. */
-    val isOffline: Boolean get() = server.catalog.fromStore || ServerReachability.isUnreachable()
+    val isOffline: Boolean get() = server.catalog.fromStore || connectivity.current().isUnavailable
 
     /** Changes when the books held change, e.g. once the server has answered after the kept copy was shown first. */
     val version: StateFlow<Int> get() = server.catalog.version
@@ -105,10 +106,8 @@ internal class GrimmoryBooks(
 
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
-    companion object {
-        private const val RECENT = 20
-        private const val YEAR_LENGTH = 4
-
-        fun of(config: GrimmoryConfig): GrimmoryBooks = GrimmoryBooks(GrimmoryServers.serverFor(config), config.serverUrl)
+    private companion object {
+        const val RECENT = 20
+        const val YEAR_LENGTH = 4
     }
 }

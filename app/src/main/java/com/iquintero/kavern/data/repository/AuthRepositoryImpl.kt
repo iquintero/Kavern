@@ -1,10 +1,9 @@
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.network.KavitaApiFactory
+import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.grimmory.GrimmoryHttpException
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
 import com.iquintero.kavern.core.storage.AppConfig
-import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.storage.toServer
@@ -27,9 +26,9 @@ import javax.net.ssl.SSLException
 
 class AuthRepositoryImpl internal constructor(
     private val saveConfig: suspend (AppConfig) -> Unit,
+    private val apis: KavitaApis,
+    private val grimmory: GrimmoryServers,
 ) : AuthRepository {
-    constructor(appPreferences: AppPreferences) : this(appPreferences::updateKavitaConfig)
-
     override suspend fun configure(config: AppConfig): AppConfig {
         val verified = verifyConnection(config)
         saveConfig(verified)
@@ -69,7 +68,7 @@ class AuthRepositoryImpl internal constructor(
     private fun verifyGrimmory(config: GrimmoryConfig): Int {
         try {
             // A typed password signs in and its tokens are kept; with none, what is already saved has to still be accepted.
-            config.password?.let { GrimmoryServers.signIn(config, it) } ?: GrimmoryServers.checkSignedIn(config)
+            config.password?.let { grimmory.signIn(config, it) } ?: grimmory.checkSignedIn(config)
         } catch (e: IOException) {
             throw grimmoryFailure(e)
         } catch (e: GeneralSecurityException) {
@@ -84,7 +83,7 @@ class AuthRepositoryImpl internal constructor(
     private suspend fun requestAccount(config: KavitaConfig): Response<UserDto> {
         // Validate the address entered by the user without forwarding its API key to a redirect target.
         return try {
-            KavitaApiFactory.createAuthenticated(config, followRedirects = false).getAccount()
+            apis.createAuthenticated(config, followRedirects = false).getAccount()
         } catch (e: Exception) {
             val problem =
                 when (e) {

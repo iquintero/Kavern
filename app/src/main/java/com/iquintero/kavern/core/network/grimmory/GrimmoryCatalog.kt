@@ -1,6 +1,6 @@
 package com.iquintero.kavern.core.network.grimmory
 
-import com.iquintero.kavern.core.network.ServerReachability
+import com.iquintero.kavern.core.network.ServerConnection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -80,8 +80,8 @@ internal class GrimmoryCatalog(
     private val client: GrimmoryClient,
     /** Where the last answer is kept, so that the books can still be listed without the server. */
     private val store: File? = null,
-    /** Whether the device may use the network at all: false when it has none, or the user chose to stay offline. */
-    private val online: () -> Boolean = { true },
+    /** What is known of the link to the server now: whether to ask it, or to go on with the kept copy. */
+    private val connection: () -> ServerConnection = { ServerConnection.Unknown },
     private val clock: () -> Long = System::currentTimeMillis,
     /** Runs the background refresh; replaced in tests so that they decide when it happens. */
     private val background: (Runnable) -> Unit = { work -> thread(isDaemon = true, name = "grimmory-refresh") { work.run() } },
@@ -118,15 +118,16 @@ internal class GrimmoryCatalog(
      */
     fun booksQuickly(): List<GrimmoryBook> {
         fresh()?.let { return it }
-        if (serverUsable() && ServerReachability.verified.value) return books()
+        val link = connection()
+        if (link == ServerConnection.Connected) return books()
         val kept = kept() ?: return books()
-        if (!serverUsable()) return adopt(kept, fromStore = true)
+        if (link.isUnavailable) return adopt(kept, fromStore = true)
         adopt(kept, fromStore = false, stale = true)
         refreshInBackground()
         return kept
     }
 
-    private fun serverUsable(): Boolean = online() && !ServerReachability.isUnreachable()
+    private fun serverUsable(): Boolean = !connection().isUnavailable
 
     private fun fresh(): List<GrimmoryBook>? = synchronized(state) { cached.takeIf { it.isNotEmpty() && clock() - loadedAt <= refreshAfter() } }
 

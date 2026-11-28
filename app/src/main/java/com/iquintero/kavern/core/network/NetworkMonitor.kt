@@ -19,13 +19,9 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.util.concurrent.atomic.AtomicReference
 
 enum class ConnectionType { Wifi, Cellular, Ethernet, Other, None }
 
@@ -44,7 +40,7 @@ data class NetworkStatus(
  * Shared connectivity monitor for UI and background work. Supports manual offline mode
  * to suppress network usage and debounces rapid connectivity changes.
  */
-class NetworkMonitor private constructor(
+class NetworkMonitor(
     context: Context,
     private val preferences: AppPreferences,
 ) {
@@ -109,16 +105,6 @@ class NetworkMonitor private constructor(
                 snapshot().copy(offlineMode = runBlocking { preferences.offlineModeFlow.first() }),
             )
 
-    init {
-        // A different connection (e.g. mobile data to home wifi) may reach the server again.
-        scope.launch {
-            status
-                .map { it.connectionType }
-                .distinctUntilChanged()
-                .collect { ServerReachability.reset() }
-        }
-    }
-
     fun isOnline(): Boolean = status.value.isOnlineAllowed
 
     fun shouldDeferNetworkWork(): Boolean = !status.value.isOnlineAllowed
@@ -169,21 +155,8 @@ class NetworkMonitor private constructor(
         )
     }
 
-    companion object {
-        private val OFFLINE = NetworkStatus(false, ConnectionType.None, true, false, offlineMode = false)
-        private val cached = AtomicReference<NetworkMonitor?>()
-
-        fun getInstance(
-            context: Context,
-            preferences: AppPreferences? = null,
-        ): NetworkMonitor {
-            val existing = cached.get()
-            if (existing != null) return existing
-            val prefs = preferences ?: AppPreferences(context.applicationContext)
-            val created = NetworkMonitor(context, prefs)
-            cached.compareAndSet(null, created)
-            return cached.get() ?: created
-        }
+    private companion object {
+        val OFFLINE = NetworkStatus(false, ConnectionType.None, true, false, offlineMode = false)
     }
 
     fun cancel() {

@@ -1,8 +1,7 @@
 package com.iquintero.kavern.data.repository
 
-import android.content.Context
-import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.network.NetworkUtils
+import com.iquintero.kavern.core.network.KavitaApis
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.data.api.dto.BrowsePersonFilterDto
 import com.iquintero.kavern.data.api.dto.PersonFilterStatementDto
@@ -14,8 +13,9 @@ import kotlinx.coroutines.flow.first
 import java.io.IOException
 
 class PersonRepositoryImpl(
-    private val context: Context,
     private val appPreferences: AppPreferences,
+    private val apis: KavitaApis,
+    private val connectivity: ServerConnectivity,
 ) : PersonRepository {
     override suspend fun getBrowsePeople(
         pageNumber: Int,
@@ -24,9 +24,9 @@ class PersonRepositoryImpl(
         val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return emptyList()
 
-        if (!NetworkUtils.isOnline(context)) throw IOException("Offline")
+        if (!connectivity.canUseServer()) throw IOException("Offline")
 
-        val api = KavitaApiFactory.createAuthenticated(config)
+        val api = apis.createAuthenticated(config)
         val filter =
             BrowsePersonFilterDto(
                 id = null,

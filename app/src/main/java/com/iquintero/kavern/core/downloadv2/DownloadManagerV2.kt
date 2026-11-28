@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
  */
 class DownloadManagerV2(
     private val appPreferences: AppPreferences,
+    private val network: NetworkMonitor,
     private val strategies: Map<String, DownloadStrategyV2>,
 ) {
     /**
@@ -34,14 +35,17 @@ class DownloadManagerV2(
                     "volume=${request.volumeId} chapter=${request.chapterId} page=${request.pageIndex} count=${request.pageCount}",
             )
         }
-        if (jobId > 0) enqueueWorker(appPreferences)
+        if (jobId > 0) enqueueWorker(appPreferences, network)
         return jobId
     }
 
     companion object {
         private const val WORK_NAME = "download_v2_worker"
 
-        suspend fun enqueueWorker(prefs: AppPreferences) {
+        suspend fun enqueueWorker(
+            prefs: AppPreferences,
+            monitor: NetworkMonitor,
+        ) {
             val profile = prefs.profile
             val offlineMode = prefs.offlineModeFlow.first()
             if (profile == KavitaProfile.Guest || offlineMode) {
@@ -49,7 +53,6 @@ class DownloadManagerV2(
                 return
             }
             val context = prefs.appContext
-            val monitor = NetworkMonitor.getInstance(context, prefs)
             val constraints =
                 monitor.buildConstraints(
                     allowMetered = prefs.downloadAllowMeteredFlow.first(),

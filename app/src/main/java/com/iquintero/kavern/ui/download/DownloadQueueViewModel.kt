@@ -9,6 +9,7 @@ import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.downloadv2.DownloadManagerV2
 import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
 import com.iquintero.kavern.core.logging.LoggingManager
+import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.VolumeDto
@@ -251,16 +252,17 @@ object DownloadQueueViewModelFactory {
     fun create(
         preferences: AppPreferences,
         cacheManager: CacheManager,
+        db: KavernDatabase,
+        network: NetworkMonitor,
     ): ViewModelProvider.Factory =
         viewModelFactory {
             initializer {
-                val db = KavernDatabase.getInstance(preferences.appContext, preferences.profile)
                 val storage = DownloadStorageManager(preferences.appContext, preferences)
                 DownloadQueueViewModel(
                     db.downloadV2Dao(),
                     cacheManager,
                     deleteDownload = { itemId -> storage.deleteDownload(db, itemId) },
-                    enqueueWorker = { DownloadManagerV2.enqueueWorker(preferences) },
+                    enqueueWorker = { DownloadManagerV2.enqueueWorker(preferences, network) },
                     configFlow = preferences.kavitaConfigFlow,
                 )
             }

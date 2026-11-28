@@ -8,7 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.cache.LibraryV2CacheKeys
-import com.iquintero.kavern.core.network.KavitaApiFactory
+import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
@@ -20,7 +20,7 @@ import com.iquintero.kavern.data.api.dto.FilterV2Dto
 import com.iquintero.kavern.data.api.dto.LanguageDto
 import com.iquintero.kavern.data.api.dto.LibraryDto
 import com.iquintero.kavern.data.api.dto.NamedDto
-import com.iquintero.kavern.data.local.db.KavernDatabase
+import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.Series
@@ -77,10 +77,12 @@ class BrowseViewModel(
     private val seriesRepository: SeriesRepository,
     private val appPreferences: AppPreferences,
     private val cacheManager: CacheManager,
+    private val apis: KavitaApis,
+    private val networkMonitor: NetworkMonitor,
+    private val downloadDao: DownloadV2Dao,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BrowseUiState())
     val state: StateFlow<BrowseUiState> = _state
-    private val networkMonitor = NetworkMonitor.getInstance(appPreferences.appContext, appPreferences)
     private var lastOfflineError = false
     private val pagingInFlight = AtomicBoolean(false)
     private val searchDebouncer = Debouncer(viewModelScope, SEARCH_DEBOUNCE_MS)
@@ -88,8 +90,6 @@ class BrowseViewModel(
 
     // Bumped by every reload, so a next-page request that started before it can tell its results are stale.
     private var generation = 0
-    private val downloadDao =
-        KavernDatabase.getInstance(appPreferences.appContext, appPreferences.profile).downloadV2Dao()
     private var lastDownloadedItems: List<DownloadedItemV2Entity> = emptyList()
 
     init {
@@ -529,7 +529,7 @@ class BrowseViewModel(
             val cfg = appPreferences.kavitaConfigFlow.first()
             if (!cfg.isConfigured) return@launch
             _state.update { it.copy(isMetadataLoading = true, metadataError = null) }
-            val api = KavitaApiFactory.createAuthenticated(cfg)
+            val api = apis.createAuthenticated(cfg)
             runCatchingCancellable {
                 val languages = api.getLanguagesMeta().body().orEmpty()
                 val collections = api.getOwnedCollections(true).body().orEmpty()
@@ -562,7 +562,7 @@ class BrowseViewModel(
         if (!cfg.isConfigured || filterId == null) return null
         val def = _state.value.smartFilters.find { it.id == filterId } ?: return null
         return runCatchingCancellable {
-            val api = KavitaApiFactory.createAuthenticated(cfg)
+            val api = apis.createAuthenticated(cfg)
             api.decodeFilter(DecodeFilterRequest(def.filter)).body()
         }.getOrNull()
     }
@@ -615,10 +615,13 @@ class BrowseViewModel(
             seriesRepository: SeriesRepository,
             appPreferences: AppPreferences,
             cacheManager: CacheManager,
+            apis: KavitaApis,
+            networkMonitor: NetworkMonitor,
+            downloadDao: DownloadV2Dao,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
-                    BrowseViewModel(seriesRepository, appPreferences, cacheManager)
+                    BrowseViewModel(seriesRepository, appPreferences, cacheManager, apis, networkMonitor, downloadDao)
                 }
             }
     }

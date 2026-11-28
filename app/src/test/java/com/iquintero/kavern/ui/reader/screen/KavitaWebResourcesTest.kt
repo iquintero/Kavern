@@ -1,9 +1,12 @@
 package com.iquintero.kavern.ui.reader.screen
 
 import com.iquintero.kavern.core.logging.LoggingManager
+import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
+import com.iquintero.kavern.core.network.testConnectivity
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.core.storage.ServerConfig
 import com.iquintero.kavern.data.repository.LocalHttpServer
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
@@ -19,7 +22,10 @@ import org.junit.Test
  */
 class KavitaWebResourcesTest {
     private val servers = mutableListOf<LocalHttpServer>()
-    private val grimmory = mutableListOf<GrimmoryConfig>()
+    private val grimmory = GrimmoryServers(testConnectivity())
+    private val grimmoryAccounts = mutableListOf<GrimmoryConfig>()
+
+    private fun resourcesFor(config: ServerConfig) = KavitaWebResources(config, KavitaWebResources.client.forServer(config, grimmory))
 
     @Before
     fun quietLog() {
@@ -31,7 +37,7 @@ class KavitaWebResourcesTest {
     fun cleanUp() {
         LoggingManager.setErrorsEnabled(true)
         servers.forEach { it.close() }
-        grimmory.forEach { GrimmoryServers.forget(it.serverUrl, it.username) }
+        grimmoryAccounts.forEach { grimmory.forget(it.serverUrl, it.username) }
     }
 
     private fun server() = LocalHttpServer { 404 to "" }.also { servers += it }
@@ -39,7 +45,7 @@ class KavitaWebResourcesTest {
     @Test
     fun `the key goes with a request for the resources of a book, in the query and in the header`() {
         val kavita = server()
-        val resources = KavitaWebResources(KavitaConfig(kavita.url, "KEY", "KEY", 1))
+        val resources = resourcesFor(KavitaConfig(kavita.url, "KEY", "KEY", 1))
         assertNull(resources.fetch("${kavita.url}/api/Book/5/book-resources?file=style.css".toHttpUrl()))
         val request = kavita.seen.single()
         assertEquals("/api/Book/5/book-resources", request.path)
@@ -49,7 +55,7 @@ class KavitaWebResourcesTest {
     @Test
     fun `any other file is asked for without the key`() {
         val kavita = server()
-        val resources = KavitaWebResources(KavitaConfig(kavita.url, "KEY", "KEY", 1))
+        val resources = resourcesFor(KavitaConfig(kavita.url, "KEY", "KEY", 1))
         assertNull(resources.fetch("${kavita.url}/api/Image/chapter-cover?chapterId=1&apiKey=KEY".toHttpUrl()))
         val request = kavita.seen.single()
         assertEquals(null, request.headers["x-api-key"])
@@ -59,7 +65,7 @@ class KavitaWebResourcesTest {
     fun `an address on another server is never asked for`() {
         val kavita = server()
         val other = server()
-        val resources = KavitaWebResources(KavitaConfig(kavita.url, "KEY", "KEY", 1))
+        val resources = resourcesFor(KavitaConfig(kavita.url, "KEY", "KEY", 1))
         assertNull(resources.fetch("${other.url}/api/Book/5/book-resources".toHttpUrl()))
         assertTrue(kavita.seen.isEmpty() && other.seen.isEmpty())
     }
@@ -67,8 +73,8 @@ class KavitaWebResourcesTest {
     @Test
     fun `a Grimmory server is not asked for anything that is not a cover or a book file, and no key goes to it`() {
         val books = server()
-        val config = GrimmoryConfig(books.url, "ann", accountId = 1).also { grimmory += it }
-        val resources = KavitaWebResources(config)
+        val config = GrimmoryConfig(books.url, "ann", accountId = 1).also { grimmoryAccounts += it }
+        val resources = resourcesFor(config)
         assertNull(resources.fetch("${books.url}/api/Book/5/book-resources?file=style.css".toHttpUrl()))
         assertTrue("the server was asked", books.seen.isEmpty())
     }

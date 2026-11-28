@@ -57,6 +57,7 @@ import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.repository.SeriesRepository
 import com.iquintero.kavern.ui.common.COVER_ASPECT_RATIO
 import com.iquintero.kavern.ui.common.DownloadState
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.PagedBox
 import com.iquintero.kavern.ui.common.SeriesCoverCard
 import com.iquintero.kavern.ui.common.ServerConnectionIndicator
@@ -80,8 +81,9 @@ fun HomeScreen(
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val session = LocalSession.current
     val viewModel: HomeViewModel =
-        viewModel(factory = HomeViewModel.provideFactory(seriesRepository, cacheManager, appPreferences))
+        viewModel(factory = HomeViewModel.provideFactory(seriesRepository, cacheManager, session.database.downloadV2Dao(), session.connectivity))
     val uiState by viewModel.state.collectAsState()
     val config by appPreferences.kavitaConfigFlow.collectAsState(
         initial = KavitaConfig.None,

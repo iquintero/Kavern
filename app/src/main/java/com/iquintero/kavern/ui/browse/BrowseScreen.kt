@@ -85,6 +85,7 @@ import com.iquintero.kavern.ui.common.COVER_MIN_WIDTH
 import com.iquintero.kavern.ui.common.CoverProgressBar
 import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.DownloadStateBadge
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.PagedBox
 import com.iquintero.kavern.ui.common.ShimmerBox
 import com.iquintero.kavern.ui.common.ShimmerBoxAnimated
@@ -115,7 +116,10 @@ fun BrowseScreen(
     libraryChips: @Composable () -> Unit = {},
     viewModel: BrowseViewModel =
         viewModel(
-            factory = BrowseViewModel.provideFactory(seriesRepository, appPreferences, cacheManager),
+            factory =
+                LocalSession.current.let { session ->
+                    BrowseViewModel.provideFactory(seriesRepository, appPreferences, cacheManager, session.kavitaApis, session.network, session.database.downloadV2Dao())
+                },
         ),
 ) {
     val uiState by viewModel.state.collectAsState()

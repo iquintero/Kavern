@@ -14,46 +14,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.ServerReachability
+import com.iquintero.kavern.core.network.ServerConnection
 import com.iquintero.kavern.ui.theme.LocalEinkMode
 
-/** What the app currently knows about its link to the Kavita server. */
-enum class ServerConnection {
-    Connected,
-    Checking,
-    Unknown,
-    OfflineMode,
-    NoNetwork,
-    ServerUnreachable,
-    ;
-
-    /** True when the server cannot be used, so only downloaded content is available. */
-    val isUnavailable: Boolean
-        get() = this == OfflineMode || this == NoNetwork || this == ServerUnreachable
-}
-
+/** The link to the server as it is now and as it changes, from the one place the app decides it. */
 @Composable
 fun rememberServerConnection(): ServerConnection {
-    val context = LocalContext.current
-    val network by remember(context) { NetworkMonitor.getInstance(context).status }.collectAsState()
-    val unreachable by ServerReachability.unreachable.collectAsState()
-    val verified by ServerReachability.verified.collectAsState()
-    val checking by ServerReachability.checking.collectAsState()
-    return when {
-        network.offlineMode -> ServerConnection.OfflineMode
-        !network.isOnline -> ServerConnection.NoNetwork
-        unreachable -> ServerConnection.ServerUnreachable
-        verified -> ServerConnection.Connected
-        checking -> ServerConnection.Checking
-        else -> ServerConnection.Unknown
-    }
+    val connectivity = LocalSession.current.connectivity
+    val connection by connectivity.state.collectAsState(initial = connectivity.current())
+    return connection
 }
 
 /**

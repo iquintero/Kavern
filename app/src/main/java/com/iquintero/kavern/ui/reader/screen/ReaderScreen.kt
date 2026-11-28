@@ -52,7 +52,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.NetworkUtils
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.GrimmoryConfig
@@ -62,6 +61,7 @@ import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.ReaderTocItem
 import com.iquintero.kavern.domain.repository.ReaderRepository
+import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.reader.model.readerFontOptions
 import com.iquintero.kavern.ui.reader.renderer.BaseReader
 import com.iquintero.kavern.ui.reader.renderer.PdfReader
@@ -238,9 +238,9 @@ internal fun BaseReaderScreen(
     val isPdfReader = renderer == PdfReader
     val supportsReaderSettings = renderer.supportsTextSettings || isImageReader || isPdfReader
     val pagedEnabled = readerPrefs.epubPaged && renderer === com.iquintero.kavern.ui.reader.renderer.EpubReader
-    val networkStatus by remember { NetworkMonitor.getInstance(context, appPreferences) }.status.collectAsState()
-    val serverUnreachable by ServerReachability.unreachable.collectAsState()
-    val withoutServer = !networkStatus.isOnlineAllowed || serverUnreachable
+    val connectivity = LocalSession.current.connectivity
+    val connection by connectivity.state.collectAsState(initial = connectivity.current())
+    val withoutServer = connection.isUnavailable
     LaunchedEffect(uiState.pageIndex, pagedEnabled) {
         pagedPage = 0
         pagedTotal = 0
@@ -319,7 +319,7 @@ internal fun BaseReaderScreen(
             (readerViewModel as? PdfReaderViewModel)?.setPdfPageIndex(prev, uiState.pageCount)
         } else {
             scope.launch {
-                if (!NetworkUtils.isOnline(context) && !readerViewModel.isPageDownloaded(prev)) {
+                if (!connectivity.canUseServer() && !readerViewModel.isPageDownloaded(prev)) {
                     Toast.makeText(context, context.getString(R.string.reader_page_not_downloaded), Toast.LENGTH_SHORT).show()
                     return@launch
                 }
@@ -356,7 +356,7 @@ internal fun BaseReaderScreen(
             (readerViewModel as? PdfReaderViewModel)?.setPdfPageIndex(next, uiState.pageCount)
         } else {
             scope.launch {
-                if (!NetworkUtils.isOnline(context) && !readerViewModel.isPageDownloaded(next)) {
+                if (!connectivity.canUseServer() && !readerViewModel.isPageDownloaded(next)) {
                     Toast.makeText(context, context.getString(R.string.reader_page_not_downloaded), Toast.LENGTH_SHORT).show()
                     return@launch
                 }
@@ -457,7 +457,7 @@ internal fun BaseReaderScreen(
             web?.evaluateJavascript(script, null)
         } else {
             scope.launch {
-                if (!NetworkUtils.isOnline(context) && !readerViewModel.isPageDownloaded(item.page)) {
+                if (!connectivity.canUseServer() && !readerViewModel.isPageDownloaded(item.page)) {
                     Toast.makeText(context, context.getString(R.string.reader_page_not_downloaded), Toast.LENGTH_SHORT).show()
                     return@launch
                 }

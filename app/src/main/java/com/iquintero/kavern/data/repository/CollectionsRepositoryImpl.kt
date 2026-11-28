@@ -1,9 +1,8 @@
 // data/repository/CollectionsRepositoryImpl.kt
 package com.iquintero.kavern.data.repository
 
-import android.content.Context
-import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.network.NetworkUtils
+import com.iquintero.kavern.core.network.KavitaApis
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.data.mapper.toDomain
 import com.iquintero.kavern.domain.model.Collection
@@ -13,16 +12,17 @@ import kotlinx.coroutines.flow.first
 import java.io.IOException
 
 class CollectionsRepositoryImpl(
-    private val context: Context,
     private val appPreferences: AppPreferences,
+    private val apis: KavitaApis,
+    private val connectivity: ServerConnectivity,
 ) : CollectionsRepository {
     override suspend fun getCollections(): List<Collection> {
         val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return emptyList()
 
-        if (!NetworkUtils.isOnline(context)) throw IOException("Offline")
+        if (!connectivity.canUseServer()) throw IOException("Offline")
 
-        val api = KavitaApiFactory.createAuthenticated(config)
+        val api = apis.createAuthenticated(config)
         val response = api.getCollections()
 
         if (!response.isSuccessful) {
@@ -38,9 +38,9 @@ class CollectionsRepositoryImpl(
         val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return emptyList()
 
-        if (!NetworkUtils.isOnline(context)) throw IOException("Offline")
+        if (!connectivity.canUseServer()) throw IOException("Offline")
 
-        val api = KavitaApiFactory.createAuthenticated(config)
+        val api = apis.createAuthenticated(config)
         val response = api.getCollectionsAll(ownedOnly = ownedOnly)
 
         if (!response.isSuccessful) {
@@ -60,9 +60,9 @@ class CollectionsRepositoryImpl(
         val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return emptyList()
 
-        if (!NetworkUtils.isOnline(context)) throw IOException("Offline")
+        if (!connectivity.canUseServer()) throw IOException("Offline")
 
-        val api = KavitaApiFactory.createAuthenticated(config)
+        val api = apis.createAuthenticated(config)
         val response =
             api.getSeriesByCollection(
                 collectionId = collectionId,

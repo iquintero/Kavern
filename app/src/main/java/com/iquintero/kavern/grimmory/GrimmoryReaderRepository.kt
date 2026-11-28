@@ -3,7 +3,7 @@ package com.iquintero.kavern.grimmory
 import android.content.Context
 import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
 import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.ServerReachability
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.network.grimmory.GrimmoryHttpException
 import com.iquintero.kavern.core.network.grimmory.GrimmoryReading
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServer
@@ -46,6 +46,8 @@ internal class GrimmoryReaderRepository(
     private val readerDao: ReaderDao,
     private val downloadDao: DownloadV2Dao,
     private val server: GrimmoryServer,
+    private val connectivity: ServerConnectivity,
+    private val network: NetworkMonitor,
 ) : ReaderRepository {
     private val reading: GrimmoryReading get() = server.reading
     private val storage = DownloadStorageManager(context, appPreferences)
@@ -123,7 +125,7 @@ internal class GrimmoryReaderRepository(
         record(stamped, totalPages)
         if (!isOnlineAllowed()) {
             readerDao.upsertLocalProgress(stamped.toEntity())
-            ProgressSyncWorker.enqueue(context, appPreferences.profile)
+            ProgressSyncWorker.enqueue(context, appPreferences.profile, network)
             return
         }
         when (send(stamped)) {
@@ -131,7 +133,7 @@ internal class GrimmoryReaderRepository(
             ProgressUploadResult.RetryableFailure -> {
                 readerDao.upsertLocalProgress(stamped.toEntity())
                 // The current worker may already have read its batch.
-                ProgressSyncWorker.enqueue(context, appPreferences.profile, followUp = true)
+                ProgressSyncWorker.enqueue(context, appPreferences.profile, network, followUp = true)
             }
             ProgressUploadResult.Rejected -> Unit
         }
@@ -142,7 +144,7 @@ internal class GrimmoryReaderRepository(
         val stamped = progress.stamped()
         record(stamped, totalPages = null)
         readerDao.upsertLocalProgress(stamped.toEntity())
-        ProgressSyncWorker.enqueue(context, appPreferences.profile)
+        ProgressSyncWorker.enqueue(context, appPreferences.profile, network)
     }
 
     override suspend fun getTimeLeft(
@@ -324,10 +326,7 @@ internal class GrimmoryReaderRepository(
         )
     }
 
-    private fun isOnlineAllowed(): Boolean =
-        NetworkMonitor
-            .getInstance(context, appPreferences)
-            .status.value.isOnlineAllowed && !ServerReachability.isUnreachable()
+    private fun isOnlineAllowed(): Boolean = connectivity.canUseServer()
 
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 

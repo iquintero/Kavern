@@ -10,7 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.iquintero.kavern.core.di.KavernServices
+import com.iquintero.kavern.core.di.AppContainer
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.sessions.SESSION_GAP_MS
 import com.iquintero.kavern.core.storage.AppPreferences
@@ -31,15 +31,14 @@ class ProgressSyncWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val profileId = inputData.getString(KavitaProfile.WORK_INPUT) ?: return Result.success()
-        val session = AppPreferences(applicationContext).activeSessionFlow.first()
-        if (session.profile.id != profileId || !session.config.isConfigured) return Result.success()
-        val monitor = NetworkMonitor.getInstance(applicationContext)
-        val status = monitor.status.value
+        val container = AppContainer.from(applicationContext)
+        val session = container.activeSession()
+        if (session.profile.id != profileId || !session.session.config.isConfigured) return Result.success()
+        val status = container.network.status.value
         if (!status.isOnlineAllowed) {
             return if (status.offlineMode) Result.success() else Result.retry()
         }
-        val services = KavernServices.get(applicationContext, AppPreferences(applicationContext, session))
-        val repo: ReaderRepository = services.readerRepository
+        val repo: ReaderRepository = session.readerRepository
         return runCatchingCancellable {
             if (repo.syncLocalProgress()) Result.success() else Result.retry()
         }.getOrElse { e ->
@@ -93,11 +92,11 @@ class ProgressSyncWorker(
         fun enqueue(
             context: Context,
             profile: KavitaProfile,
+            monitor: NetworkMonitor,
             followUp: Boolean = false,
             retryNow: Boolean = false,
         ) {
             if (profile == KavitaProfile.Guest) return
-            val monitor = NetworkMonitor.getInstance(context)
             if (monitor.status.value.offlineMode) return
             val request =
                 OneTimeWorkRequestBuilder<ProgressSyncWorker>()

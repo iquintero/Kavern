@@ -11,11 +11,11 @@ import com.iquintero.kavern.R
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.cache.LibraryV2CacheKeys
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.NetworkUtils
+import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.core.util.userMessage
-import com.iquintero.kavern.data.local.db.KavernDatabase
+import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.domain.model.Collection
 import com.iquintero.kavern.domain.model.Format
@@ -50,11 +50,11 @@ class LibraryV2ViewModel(
     private val personRepository: PersonRepository,
     private val cacheManager: CacheManager,
     private val appPreferences: AppPreferences,
+    private val downloadDao: DownloadV2Dao,
+    private val connectivity: ServerConnectivity,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryV2UiState())
     val state: StateFlow<LibraryV2UiState> = _state
-    private val downloadDao =
-        KavernDatabase.getInstance(appPreferences.appContext, appPreferences.profile).downloadV2Dao()
     private var lastDownloadedItems: List<DownloadedItemV2Entity> = emptyList()
 
     init {
@@ -155,7 +155,7 @@ class LibraryV2ViewModel(
             _state.update { it.copy(isCollectionsLoading = true, collectionsError = null) }
             val alwaysRefresh = appPreferences.cacheAlwaysRefreshFlow.first()
             val staleMinutes = appPreferences.cacheStaleMinutesFlow.first()
-            val isOnline = NetworkUtils.isOnline(appPreferences.appContext)
+            val isOnline = connectivity.canUseServer()
             val cached = cacheManager.getCachedLibraryV2Collections(LibraryV2CacheKeys.COLLECTIONS)
             val cachedUpdatedAt =
                 cacheManager.getLibraryV2CollectionsUpdatedAt(
@@ -220,7 +220,7 @@ class LibraryV2ViewModel(
             _state.update { it.copy(isReadingListsLoading = true, readingListsError = null) }
             val alwaysRefresh = appPreferences.cacheAlwaysRefreshFlow.first()
             val staleMinutes = appPreferences.cacheStaleMinutesFlow.first()
-            val isOnline = NetworkUtils.isOnline(appPreferences.appContext)
+            val isOnline = connectivity.canUseServer()
             val cached = cacheManager.getCachedLibraryV2ReadingLists(LibraryV2CacheKeys.READING_LISTS)
             val cachedUpdatedAt =
                 cacheManager.getLibraryV2ReadingListsUpdatedAt(
@@ -285,7 +285,7 @@ class LibraryV2ViewModel(
             _state.update { it.copy(isPeopleLoading = true, peopleError = null) }
             val alwaysRefresh = appPreferences.cacheAlwaysRefreshFlow.first()
             val staleMinutes = appPreferences.cacheStaleMinutesFlow.first()
-            val isOnline = NetworkUtils.isOnline(appPreferences.appContext)
+            val isOnline = connectivity.canUseServer()
             val cached = cacheManager.getCachedLibraryV2People(LibraryV2CacheKeys.BROWSE_PEOPLE, 1)
             val cachedUpdatedAt =
                 cacheManager.getLibraryV2PeopleUpdatedAt(
@@ -384,7 +384,7 @@ class LibraryV2ViewModel(
             _state.update { it.copy(isCollectionSeriesLoading = true, collectionSeriesError = null) }
             val alwaysRefresh = appPreferences.cacheAlwaysRefreshFlow.first()
             val staleMinutes = appPreferences.cacheStaleMinutesFlow.first()
-            val isOnline = NetworkUtils.isOnline(appPreferences.appContext)
+            val isOnline = connectivity.canUseServer()
             val cacheKey = collectionId.toString()
             val cached =
                 cacheManager.getCachedLibraryV2SeriesList(
@@ -480,7 +480,7 @@ class LibraryV2ViewModel(
         viewModelScope.launch {
             val alwaysRefresh = appPreferences.cacheAlwaysRefreshFlow.first()
             val staleMinutes = appPreferences.cacheStaleMinutesFlow.first()
-            val isOnline = NetworkUtils.isOnline(appPreferences.appContext)
+            val isOnline = connectivity.canUseServer()
             val cacheKey = collectionId.toString()
             val cachedUpdatedAt =
                 cacheManager.getLibraryV2SeriesListUpdatedAt(
@@ -529,6 +529,8 @@ class LibraryV2ViewModel(
             personRepository: PersonRepository,
             cacheManager: CacheManager,
             appPreferences: AppPreferences,
+            downloadDao: DownloadV2Dao,
+            connectivity: ServerConnectivity,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
@@ -540,6 +542,8 @@ class LibraryV2ViewModel(
                         personRepository,
                         cacheManager,
                         appPreferences,
+                        downloadDao,
+                        connectivity,
                     )
                 }
             }

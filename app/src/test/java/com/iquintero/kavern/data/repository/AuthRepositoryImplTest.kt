@@ -1,9 +1,10 @@
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.network.ServerReachability
+import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
 import com.iquintero.kavern.core.network.grimmory.grimmoryPasswordSecret
 import com.iquintero.kavern.core.network.grimmory.grimmorySecret
+import com.iquintero.kavern.core.network.testConnectivity
 import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.toServer
@@ -15,24 +16,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 /** What happens when a server is set up: what is checked first, and what is saved afterwards. */
 class AuthRepositoryImplTest {
     private val saved = mutableListOf<AppConfig>()
-    private val repository = AuthRepositoryImpl { saved += it }
+    private val connectivity = testConnectivity()
+    private val grimmory = GrimmoryServers(connectivity)
+    private val repository = AuthRepositoryImpl({ saved += it }, KavitaApis(connectivity.reachability), grimmory)
     private val servers = mutableListOf<LocalHttpServer>()
     private val grimmoryAccounts = mutableListOf<Pair<String, String>>()
-
-    @Before
-    fun fresh() = ServerReachability.reset()
 
     @After
     fun cleanUp() {
         servers.forEach { it.close() }
-        grimmoryAccounts.forEach { (url, user) -> GrimmoryServers.forget(url, user) }
-        ServerReachability.reset()
+        grimmoryAccounts.forEach { (url, user) -> grimmory.forget(url, user) }
     }
 
     private fun server(answer: (Seen) -> Pair<Int, String>) = LocalHttpServer(answer).also { servers += it }

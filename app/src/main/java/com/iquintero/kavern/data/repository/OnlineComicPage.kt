@@ -8,7 +8,7 @@ import coil.memory.MemoryCache
 import coil.network.HttpException
 import coil.request.ErrorResult
 import coil.request.ImageResult
-import com.iquintero.kavern.core.network.KavitaApiFactory
+import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.isSameOrigin
 import com.iquintero.kavern.core.storage.KavitaConfig
 import kotlinx.coroutines.Dispatchers
@@ -51,11 +51,12 @@ internal fun KavitaConfig.comicPageUrl(
 internal class ComicPageFallback(
     context: Context,
     private val config: KavitaConfig,
+    apis: KavitaApis,
     private val canUseNetwork: () -> Boolean,
 ) : Interceptor {
     private val cacheDirectory = context.cacheDir
     private val endpoint = config.comicImageEndpoint()
-    private val api by lazy { KavitaApiFactory.createAuthenticated(config, followRedirects = false) }
+    private val api by lazy { apis.createAuthenticated(config, followRedirects = false) }
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request

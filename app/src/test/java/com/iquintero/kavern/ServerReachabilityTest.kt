@@ -1,9 +1,12 @@
 package com.iquintero.kavern
 
-import com.iquintero.kavern.core.network.KavitaApiFactory
+import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.storage.KavitaConfig
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
@@ -26,15 +29,17 @@ import java.net.UnknownHostException
 
 class ServerReachabilityTest {
     private var now = 1_000_000L
+    private val scope = CoroutineScope(SupervisorJob())
+    private lateinit var reachability: ServerReachability
 
     @Before
     fun setUp() {
-        ServerReachability.setClockForTesting { now }
+        reachability = ServerReachability(clock = { now }, scope = scope)
     }
 
     @After
     fun tearDown() {
-        ServerReachability.setClockForTesting(System::currentTimeMillis)
+        scope.cancel()
     }
 
     private fun client(respond: (Interceptor.Chain) -> Response) = OkHttpClient.Builder().addInterceptor(respond).build()
@@ -55,87 +60,87 @@ class ServerReachabilityTest {
     fun theServerAnsweringAgainAfterAFailureIsAnnouncedOnce() =
         runBlocking {
             val announced = mutableListOf<Unit>()
-            val job = launch(Dispatchers.Unconfined) { ServerReachability.recovered.collect { announced += it } }
-            ServerReachability.markReachable()
+            val job = launch(Dispatchers.Unconfined) { reachability.recovered.collect { announced += it } }
+            reachability.markReachable()
             assertEquals("an answer with no failure before it is nothing to announce", 0, announced.size)
-            ServerReachability.markUnreachable()
-            ServerReachability.markReachable()
-            ServerReachability.markReachable()
+            reachability.markUnreachable()
+            reachability.markReachable()
+            reachability.markReachable()
             assertEquals(1, announced.size)
             job.cancel()
         }
 
     @Test
     fun probeMarksTheServerReachableOnAnyHealthyAnswer() {
-        ServerReachability.markUnreachable()
-        runBlocking { ServerReachability.probe(client { reply(it, 200) }, "https://kavita.example") }
-        assertFalse(ServerReachability.isUnreachable())
-        assertTrue(ServerReachability.verified.value)
+        reachability.markUnreachable()
+        runBlocking { reachability.probe(client { reply(it, 200) }, "https://kavita.example") }
+        assertFalse(reachability.isUnreachable())
+        assertTrue(reachability.verified.value)
     }
 
     @Test
     fun probeMarksTheServerUnreachableWhenTheCallTimesOut() {
         runBlocking {
-            ServerReachability.probe(client { throw InterruptedIOException("timeout") }, "https://kavita.example")
+            reachability.probe(client { throw InterruptedIOException("timeout") }, "https://kavita.example")
         }
-        assertTrue(ServerReachability.isUnreachable())
-        assertTrue(ServerReachability.verified.value)
+        assertTrue(reachability.isUnreachable())
+        assertTrue(reachability.verified.value)
     }
 
     @Test
     fun probeMarksTheServerUnreachableOnAProxyErrorPage() {
-        runBlocking { ServerReachability.probe(client { reply(it, 502) }, "https://kavita.example") }
-        assertTrue(ServerReachability.isUnreachable())
+        runBlocking { reachability.probe(client { reply(it, 502) }, "https://kavita.example") }
+        assertTrue(reachability.isUnreachable())
     }
 
     @Test
     fun startsReachable() {
-        assertFalse(ServerReachability.isUnreachable())
+        assertFalse(reachability.isUnreachable())
     }
 
     @Test
     fun unreachableUntilTheCooldownEnds() {
-        ServerReachability.markUnreachable()
-        assertTrue(ServerReachability.isUnreachable())
+        reachability.markUnreachable()
+        assertTrue(reachability.isUnreachable())
         now += ServerReachability.COOLDOWN_MS - 1
-        assertTrue(ServerReachability.isUnreachable())
+        assertTrue(reachability.isUnreachable())
         now += 1
-        assertFalse(ServerReachability.isUnreachable())
+        assertFalse(reachability.isUnreachable())
     }
 
     @Test
     fun aSuccessfulCallClearsTheMark() {
-        ServerReachability.markUnreachable()
-        ServerReachability.markReachable()
-        assertFalse(ServerReachability.isUnreachable())
+        reachability.markUnreachable()
+        reachability.markReachable()
+        assertFalse(reachability.isUnreachable())
     }
 
     @Test
     fun resetClearsTheMarkWhenTheNetworkChanges() {
-        ServerReachability.markUnreachable()
-        ServerReachability.reset()
-        assertFalse(ServerReachability.isUnreachable())
+        reachability.markUnreachable()
+        reachability.reset()
+        assertFalse(reachability.isUnreachable())
     }
 
     @Test
     fun theObservableStateFollowsTheMark() {
-        assertFalse(ServerReachability.unreachable.value)
-        ServerReachability.markUnreachable()
-        assertTrue(ServerReachability.unreachable.value)
-        ServerReachability.markReachable()
-        assertFalse(ServerReachability.unreachable.value)
-        ServerReachability.markUnreachable()
-        ServerReachability.reset()
-        assertFalse(ServerReachability.unreachable.value)
+        assertFalse(reachability.unreachable.value)
+        reachability.markUnreachable()
+        assertTrue(reachability.unreachable.value)
+        reachability.markReachable()
+        assertFalse(reachability.unreachable.value)
+        reachability.markUnreachable()
+        reachability.reset()
+        assertFalse(reachability.unreachable.value)
     }
 
     @Test
     fun aNewFailureRestartsTheCooldown() {
-        ServerReachability.markUnreachable()
+        reachability.markUnreachable()
         now += ServerReachability.COOLDOWN_MS - 10
-        ServerReachability.markUnreachable()
+        reachability.markUnreachable()
         now += ServerReachability.COOLDOWN_MS - 10
-        assertTrue(ServerReachability.isUnreachable())
+        assertTrue(reachability.isUnreachable())
     }
 
     @Test
@@ -152,9 +157,8 @@ class ServerReachabilityTest {
 
     @Test
     fun aRefusedConnectionMarksTheServerUnreachableQuickly() {
-        ServerReachability.setClockForTesting(System::currentTimeMillis)
         val api =
-            KavitaApiFactory.createAuthenticated(
+            KavitaApis(reachability).createAuthenticated(
                 KavitaConfig(serverUrl = "http://127.0.0.1:1", apiKey = "key", imageApiKey = "key", userId = 1),
             )
         val started = System.nanoTime()
@@ -162,7 +166,7 @@ class ServerReachabilityTest {
         val seconds = (System.nanoTime() - started) / 1_000_000_000.0
         assertTrue(failed)
         assertTrue("expected a fast failure but took $seconds s", seconds < 5)
-        assertTrue(ServerReachability.isUnreachable())
+        assertTrue(reachability.isUnreachable())
     }
 
     @Test

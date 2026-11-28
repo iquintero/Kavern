@@ -1,12 +1,13 @@
 package com.iquintero.kavern.core.downloadv2
 
 import android.content.Context
+import com.iquintero.kavern.core.di.AppContainer
+import com.iquintero.kavern.core.di.SessionContainer
 import com.iquintero.kavern.core.downloadv2.strategies.ChapterImageArchiveDownloadStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.DownloadApiStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.EpubDownloadStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
@@ -55,7 +56,8 @@ object DownloadQueueRunner {
         context: Context,
         profileId: String?,
     ) {
-        val activeSession = AppPreferences(context).activeSessionFlow
+        val container = AppContainer.from(context)
+        val activeSession = container.preferences.activeSessionFlow
         val session = activeSession.first()
         if (LoggingManager.isDebugEnabled()) {
             LoggingManager.d(
@@ -65,10 +67,9 @@ object DownloadQueueRunner {
             )
         }
         if (profileId == null || session.profile.id != profileId || !session.config.isConfigured) return
-        val db = KavernDatabase.getInstance(context, session.profile)
-        val dao = db.downloadV2Dao()
-        val appPreferences = AppPreferences(context, session)
-        val networkMonitor = NetworkMonitor.getInstance(context, appPreferences)
+        val sessionContainer = container.session(session)
+        val dao = sessionContainer.database.downloadV2Dao()
+        val appPreferences = sessionContainer.preferences
         val maxConcurrent = appPreferences.downloadMaxConcurrentFlow.first().coerceAtLeast(1)
         val retryEnabled = appPreferences.downloadRetryEnabledFlow.first()
         val maxRetries = appPreferences.downloadRetryMaxAttemptsFlow.first().coerceAtLeast(1)
@@ -91,7 +92,7 @@ object DownloadQueueRunner {
                 break
             }
             if (appPreferences.offlineModeFlow.first()) return
-            if (!networkMonitor.status.value.isOnlineAllowed) return
+            if (!container.connectivity.deviceOnline()) return
             if (LoggingManager.isDebugEnabled()) {
                 LoggingManager.d("DownloadQueueRunner", "Processing pending=${pending.size}")
             }
@@ -101,7 +102,7 @@ object DownloadQueueRunner {
                     launch {
                         semaphore.withPermit {
                             if (activeSession.first() == session) {
-                                if (runJob(context, job, dao, appPreferences, retryEnabled, maxRetries)) {
+                                if (runJob(sessionContainer, job, dao, appPreferences, retryEnabled, maxRetries)) {
                                     requeued.incrementAndGet()
                                 }
                             }
@@ -129,7 +130,7 @@ object DownloadQueueRunner {
      * Returns true when the job failed and was put back in the queue for another attempt.
      */
     private suspend fun runJob(
-        context: Context,
+        sessionContainer: SessionContainer,
         job: DownloadJobV2Entity,
         dao: DownloadV2Dao,
         appPreferences: AppPreferences,
@@ -144,7 +145,7 @@ object DownloadQueueRunner {
             )
         if (claimed == 0) return false
 
-        val strategy = createStrategy(job.strategy, context, dao, appPreferences)
+        val strategy = sessionContainer.downloadStrategy(job.strategy)
         if (LoggingManager.isDebugEnabled()) {
             LoggingManager.d(
                 "DownloadQueueRunner",
@@ -186,25 +187,4 @@ internal fun retryBackoffMillis(failedRounds: Int): Long {
     if (failedRounds <= 0) return 0L
     val shift = (failedRounds - 1).coerceAtMost(10)
     return (RETRY_BASE_DELAY_MS shl shift).coerceAtMost(RETRY_MAX_DELAY_MS)
-}
-
-/** The download strategy that handles [format], or null when none does. */
-private fun createStrategy(
-    format: String?,
-    context: Context,
-    dao: DownloadV2Dao,
-    appPreferences: AppPreferences,
-): DownloadStrategyV2? {
-    fun imageArchive(key: String) = ChapterImageArchiveDownloadStrategyV2(appContext = context, downloadDao = dao, appPreferences = appPreferences, key = key)
-    return when (format) {
-        EpubDownloadStrategyV2.FORMAT_EPUB ->
-            EpubDownloadStrategyV2(appContext = context, downloadDao = dao, appPreferences = appPreferences)
-        DownloadApiStrategyV2.FORMAT_DOWNLOAD ->
-            DownloadApiStrategyV2(appContext = context, downloadDao = dao, appPreferences = appPreferences)
-        PdfDownloadStrategyV2.FORMAT_PDF ->
-            PdfDownloadStrategyV2(appContext = context, downloadDao = dao, appPreferences = appPreferences)
-        ChapterImageArchiveDownloadStrategyV2.FORMAT_IMAGE -> imageArchive(ChapterImageArchiveDownloadStrategyV2.FORMAT_IMAGE)
-        ChapterImageArchiveDownloadStrategyV2.FORMAT_ARCHIVE -> imageArchive(ChapterImageArchiveDownloadStrategyV2.FORMAT_ARCHIVE)
-        else -> null
-    }
 }

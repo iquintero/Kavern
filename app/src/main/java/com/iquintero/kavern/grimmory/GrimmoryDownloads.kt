@@ -31,15 +31,12 @@ internal data class DownloadEntry(
  */
 internal class GrimmoryDownloads(
     private val appPreferences: AppPreferences,
+    database: KavernDatabase,
+    private val manager: DownloadManagerV2,
 ) {
-    private val db = KavernDatabase.getInstance(appPreferences.appContext, appPreferences.profile)
-    private val dao = db.downloadV2Dao()
+    private val db = database
+    private val dao = database.downloadV2Dao()
     private val storage = DownloadStorageManager(appPreferences.appContext, appPreferences)
-    private val manager =
-        DownloadManagerV2(
-            appPreferences,
-            mapOf(EpubDownloadStrategyV2.FORMAT_EPUB to EpubDownloadStrategyV2(appPreferences.appContext, dao, appPreferences)),
-        )
 
     /** Every book that is downloaded or being downloaded, the most recently touched first. */
     val entries: Flow<List<DownloadEntry>> =

@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.KavitaApiFactory
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.util.runCatchingCancellable
@@ -41,6 +40,7 @@ import com.iquintero.kavern.data.api.dto.DateTimePagesReadOnADayCountDto
 import com.iquintero.kavern.data.api.dto.Int32StatCountDto
 import com.iquintero.kavern.data.api.dto.UserReadStatisticsDto
 import com.iquintero.kavern.ui.common.LoadingIndicator
+import com.iquintero.kavern.ui.common.LocalSession
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -60,6 +60,7 @@ fun SettingsStatsScreen(
     val pagesPerYear = remember { mutableStateOf<List<Int32StatCountDto>>(emptyList()) }
     val wordsPerYear = remember { mutableStateOf<List<Int32StatCountDto>>(emptyList()) }
     val context = LocalContext.current
+    val apis = LocalSession.current.kavitaApis
 
     LaunchedEffect(config.serverUrl, config.apiKey, config.caCertificate) {
         if (!config.isConfigured) {
@@ -69,7 +70,7 @@ fun SettingsStatsScreen(
         }
         isLoading.value = true
         error.value = null
-        val api = KavitaApiFactory.createAuthenticated(config)
+        val api = apis.createAuthenticated(config)
         runCatchingCancellable {
             val uid =
                 if (config.userId > 0) {
