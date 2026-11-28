@@ -60,7 +60,8 @@ fun SettingsStatsScreen(
     val pagesPerYear = remember { mutableStateOf<List<Int32StatCountDto>>(emptyList()) }
     val wordsPerYear = remember { mutableStateOf<List<Int32StatCountDto>>(emptyList()) }
     val context = LocalContext.current
-    val apis = LocalSession.current.kavitaApis
+    val session = LocalSession.current
+    val repository = remember(session) { session.kavita.stats }
 
     LaunchedEffect(config.serverUrl, config.apiKey, config.caCertificate) {
         if (!config.isConfigured) {
@@ -70,23 +71,12 @@ fun SettingsStatsScreen(
         }
         isLoading.value = true
         error.value = null
-        val api = apis.createAuthenticated(config)
         runCatchingCancellable {
-            val uid =
-                if (config.userId > 0) {
-                    config.userId
-                } else {
-                    val acc = api.getAccount()
-                    acc.body()?.id ?: 0
-                }
-            val statsResp = api.getUserReadStats(userId = uid)
-            val dailyResp = api.getReadingCountByDay(userId = uid, days = 30)
-            val pagesResp = api.getPagesPerYear(userId = uid)
-            val wordsResp = api.getWordsPerYear(userId = uid)
-            userStats.value = statsResp.body()
-            readingByDay.value = dailyResp.body().orEmpty()
-            pagesPerYear.value = pagesResp.body().orEmpty()
-            wordsPerYear.value = wordsResp.body().orEmpty()
+            val stats = repository.load()
+            userStats.value = stats.user
+            readingByDay.value = stats.pagesByDay
+            pagesPerYear.value = stats.pagesPerYear
+            wordsPerYear.value = stats.wordsPerYear
         }.onFailure { e ->
             error.value = e.message ?: context.resources.getString(R.string.stats_failed_stat_load)
         }
