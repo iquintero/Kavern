@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the app currently knows about its link to the server. */
 enum class ServerConnection {
@@ -46,6 +47,21 @@ class ServerConnectivity(
      * progress sync) and should not be held back by a server that was only briefly out of reach.
      */
     fun deviceOnline(): Boolean = network.value.isOnlineAllowed
+
+    /** Whether the server has answered and not failed since, so there is no doubt about it. */
+    fun isConfirmed(): Boolean = current() == ServerConnection.Connected && reachability.isConfirmed()
+
+    /**
+     * Asks the server through [call], but without letting a server that was never heard from hold things up: while the link is
+     * not confirmed (the app has just started, or the network changed, and the check has no verdict yet) the answer is only
+     * waited for [UNCONFIRMED_WAIT_MS]. Once the server has answered the call runs as it always did. Null means no answer came
+     * in time, so the caller goes on with what is on the device, which is what it would do offline.
+     */
+    suspend fun <T : Any> askServer(call: suspend () -> T): T? = if (isConfirmed()) call() else withTimeoutOrNull(UNCONFIRMED_WAIT_MS) { call() }
+
+    companion object {
+        const val UNCONFIRMED_WAIT_MS = 2_500L
+    }
 }
 
 internal fun connectionOf(

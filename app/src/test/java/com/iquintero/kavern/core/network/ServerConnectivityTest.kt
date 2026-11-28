@@ -4,8 +4,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -136,6 +139,40 @@ class ServerConnectivityTest {
         job.cancel()
         assertEquals(listOf(ServerConnection.Unknown), seen)
     }
+
+    @Test
+    fun `a server not heard from yet is only waited for a short while`() =
+        runTest {
+            val answer = connectivity.askServer { delay(60_000).let { "late" } }
+            assertEquals(null, answer)
+            assertEquals(ServerConnectivity.UNCONFIRMED_WAIT_MS, currentTime)
+        }
+
+    @Test
+    fun `a server that answers in time is heard even before it is confirmed`() =
+        runTest {
+            assertEquals("hello", connectivity.askServer { delay(100).let { "hello" } })
+            reachability.reset()
+            assertEquals("hello", connectivity.askServer { "hello" })
+        }
+
+    @Test
+    fun `a server that is confirmed is waited for as long as the call takes`() =
+        runTest {
+            reachability.markReachable()
+            val answer = connectivity.askServer { delay(60_000).let { "slow but there" } }
+            assertEquals("slow but there", answer)
+            assertEquals(60_000L, currentTime)
+        }
+
+    @Test
+    fun `a server that was marked unreachable and is tried again is not waited for long either`() =
+        runTest {
+            reachability.markUnreachable()
+            now += ServerReachability.COOLDOWN_MS
+            assertEquals(null, connectivity.askServer { delay(60_000).let { "late" } })
+            assertEquals(ServerConnectivity.UNCONFIRMED_WAIT_MS, currentTime)
+        }
 
     private companion object {
         /** Every way the five things it goes by can be, as the bits of a number. */

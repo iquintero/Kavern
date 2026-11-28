@@ -136,12 +136,13 @@ class ReaderRepositoryImpl(
                 ?: throw PageNotDownloadedException("Page not downloaded for offline reading")
         }
 
-        if (preferOffline) downloadedPage()?.let { return it }
+        // A copy on the device is used at once while the server has not been heard from, instead of waiting to find out.
+        if (preferOffline || !connectivity.isConfirmed()) downloadedPage()?.let { return it }
 
         val apiHtml =
             try {
                 val api = apiOrThrow()
-                val resp = api.getBookPage(chapterId, page)
+                val resp = connectivity.askServer { api.getBookPage(chapterId, page) } ?: throw IOException("The server did not answer")
                 if (!resp.isSuccessful) {
                     throw Exception("Error loading page: HTTP ${resp.code()} ${resp.message()}")
                 }
@@ -244,11 +245,13 @@ class ReaderRepositoryImpl(
                 return local
             }
 
-        val remote =
+        val remoteResponse =
             runCatchingCancellable {
-                val resp = api.getReaderProgress(chapterId)
-                if (resp.isSuccessful) resp.body()?.toDomain() else null
+                connectivity.askServer { api.getReaderProgress(chapterId) }
             }.getOrNull()
+        // No answer in time: what is on the device is used, and the sync sends it when the server is back.
+        if (remoteResponse == null && local != null) return local
+        val remote = if (remoteResponse?.isSuccessful == true) remoteResponse.body()?.toDomain() else null
 
         val latest =
             when {
@@ -463,7 +466,7 @@ class ReaderRepositoryImpl(
     ): ReaderChapterNav? {
         return runCatchingCancellable {
             val api = apiOrThrow()
-            val resp = api.getNextChapter(seriesId, volumeId, currentChapterId)
+            val resp = connectivity.askServer { api.getNextChapter(seriesId, volumeId, currentChapterId) } ?: return@runCatchingCancellable null
             if (!resp.isSuccessful) return@runCatchingCancellable null
             val id = resp.body() ?: return@runCatchingCancellable null
             ReaderChapterNav(seriesId = seriesId, volumeId = volumeId, chapterId = id)
@@ -477,7 +480,7 @@ class ReaderRepositoryImpl(
     ): ReaderChapterNav? {
         return runCatchingCancellable {
             val api = apiOrThrow()
-            val resp = api.getPreviousChapter(seriesId, volumeId, currentChapterId)
+            val resp = connectivity.askServer { api.getPreviousChapter(seriesId, volumeId, currentChapterId) } ?: return@runCatchingCancellable null
             if (!resp.isSuccessful) return@runCatchingCancellable null
             val id = resp.body() ?: return@runCatchingCancellable null
             ReaderChapterNav(seriesId = seriesId, volumeId = volumeId, chapterId = id)
@@ -487,7 +490,7 @@ class ReaderRepositoryImpl(
     override suspend fun getContinuePoint(seriesId: Int): ReaderChapterNav? =
         runCatchingCancellable {
             val api = apiOrThrow()
-            val resp = api.getContinuePoint(seriesId)
+            val resp = connectivity.askServer { api.getContinuePoint(seriesId) } ?: return@runCatchingCancellable null
             if (!resp.isSuccessful) return@runCatchingCancellable null
             val chapter = resp.body() ?: return@runCatchingCancellable null
             ReaderChapterNav(
@@ -502,7 +505,7 @@ class ReaderRepositoryImpl(
         runCatchingCancellable {
             if (!isOnlineAllowed()) return@runCatchingCancellable getOfflineBookInfo(chapterId)
             val api = apiOrThrow()
-            val resp = api.getBookInfo(chapterId)
+            val resp = connectivity.askServer { api.getBookInfo(chapterId) } ?: return@runCatchingCancellable null
             if (!resp.isSuccessful) return@runCatchingCancellable null
             val info = resp.body()?.toDomain() ?: return@runCatchingCancellable null
             if (!info.pageTitle.isNullOrBlank()) {
@@ -521,8 +524,9 @@ class ReaderRepositoryImpl(
         if (!isOnlineAllowed()) return emptyList()
         val toc =
             try {
-                val resp = apiOrThrow().getBookChapters(chapterId)
-                if (resp.isSuccessful) resp.body().orEmpty().flatMap { flattenTocItem(it, 0) } else emptyList()
+                val api = apiOrThrow()
+                val resp = connectivity.askServer { api.getBookChapters(chapterId) }
+                if (resp?.isSuccessful == true) resp.body().orEmpty().flatMap { flattenTocItem(it, 0) } else emptyList()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

@@ -129,6 +129,9 @@ class ServerReachability(
         unreachableState.value = false
     }
 
+    /** True when the server answered and has not failed since: a server that failed and whose wait is over is not confirmed. */
+    fun isConfirmed(): Boolean = verifiedState.value && failedAtMillis == NEVER
+
     fun isUnreachable(): Boolean {
         val failedAt = failedAtMillis
         if (failedAt == NEVER) return false
