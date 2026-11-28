@@ -17,7 +17,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -726,23 +730,21 @@ internal fun BaseReaderScreen(
             }
 
             val einkOverlays = LocalEinkMode.current
-            // Just below the top bar, not over the line of text it holds.
-            val offlineNoticeTop = if (topBarPx > 0) with(LocalDensity.current) { topBarPx.toDp() } + 6.dp else 40.dp
+            // A small faint mark in the corner, below the top bar: it says the server is out of reach without asking for attention.
+            val offlineMarkTop = if (topBarPx > 0) with(LocalDensity.current) { topBarPx.toDp() } + 4.dp else 40.dp
             AnimatedVisibility(
                 // Shown while the server cannot be used, not merely because the page came from a download.
                 visible = withoutServer,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = offlineNoticeTop),
-                enter = if (einkOverlays) EnterTransition.None else fadeIn() + expandVertically(),
-                exit = if (einkOverlays) ExitTransition.None else fadeOut() + shrinkVertically(),
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = offlineMarkTop, end = 10.dp),
+                enter = if (einkOverlays) EnterTransition.None else fadeIn(),
+                exit = if (einkOverlays) ExitTransition.None else fadeOut(),
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(stringResource(R.string.reader_offline_indicator), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondary)
-                }
+                Icon(
+                    imageVector = Icons.Filled.CloudOff,
+                    contentDescription = stringResource(R.string.reader_offline_indicator),
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                )
             }
 
             if (supportsReaderSettings && showSettingsPanel) {
