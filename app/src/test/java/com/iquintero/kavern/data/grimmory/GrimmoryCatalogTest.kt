@@ -161,6 +161,15 @@ class GrimmoryCatalogTest {
     }
 
     @Test
+    fun `a book page does not wait for a server that has not answered yet`() {
+        val server = answering(title = "Fresh")
+        val catalog = catalogOf(server, keptCopy())
+        assertEquals("Kept", catalog.book(1)?.title)
+        assertEquals("Kept", catalog.siblings(catalog.book(1)!!).single().title)
+        assertEquals("the page did not wait for the server", 0, server.requests.size)
+    }
+
+    @Test
     fun `the answer of the server replaces the kept copy and tells whoever listens`() {
         val server = answering(title = "Fresh")
         val catalog = catalogOf(server, keptCopy())

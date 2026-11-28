@@ -1,5 +1,7 @@
 package com.iquintero.kavern.core.network
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -59,10 +61,25 @@ class ServerConnectivity(
      */
     suspend fun <T : Any> askServer(call: suspend () -> T): T? = if (isConfirmed()) call() else withTimeoutOrNull(UNCONFIRMED_WAIT_MS) { call() }
 
+    /**
+     * [askServer] for a call that blocks its thread and cannot be stopped from outside, as a plain HTTP call cannot. The call is
+     * run on [scope] and only waited for, so that giving up on it frees the caller at once; the call itself ends by its own
+     * timeout and its result is dropped. The answer is wrapped so that a call that gives null is told from one that did not answer.
+     */
+    suspend fun <T> askServerBlocking(
+        scope: CoroutineScope,
+        call: () -> T,
+    ): ServerAnswer<T>? = askServer { scope.async { ServerAnswer(call()) }.await() }
+
     companion object {
         const val UNCONFIRMED_WAIT_MS = 2_500L
     }
 }
+
+/** What the server answered, kept apart from "it did not answer in time". */
+class ServerAnswer<out T>(
+    val value: T,
+)
 
 internal fun connectionOf(
     network: NetworkStatus,

@@ -174,6 +174,33 @@ class ServerConnectivityTest {
             assertEquals(ServerConnectivity.UNCONFIRMED_WAIT_MS, currentTime)
         }
 
+    @Test
+    fun `a call that blocks its thread is given up on without waiting for the thread`() =
+        runTest {
+            val release = java.util.concurrent.CountDownLatch(1)
+            val answer = connectivity.askServerBlocking(scope) { release.await(30, java.util.concurrent.TimeUnit.SECONDS) }
+            assertEquals(null, answer)
+            assertEquals(ServerConnectivity.UNCONFIRMED_WAIT_MS, currentTime)
+            release.countDown()
+        }
+
+    @Test
+    fun `a blocking call that answers null is told from one that did not answer`() =
+        runTest {
+            reachability.markReachable()
+            val answer = connectivity.askServerBlocking(scope) { null }
+            assertEquals(true, answer != null)
+            assertEquals(null, answer?.value)
+        }
+
+    @Test
+    fun `a blocking call that fails fails the caller as it always did`() =
+        runTest {
+            reachability.markReachable()
+            val failure = runCatching { connectivity.askServerBlocking(scope) { throw java.io.IOException("refused") } }.exceptionOrNull()
+            assertEquals("refused", failure?.message)
+        }
+
     private companion object {
         /** Every way the five things it goes by can be, as the bits of a number. */
         const val SITUATIONS = 32

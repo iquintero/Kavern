@@ -2,6 +2,7 @@ package com.iquintero.kavern.data.grimmory
 
 import android.content.Context
 import com.iquintero.kavern.core.network.NetworkMonitor
+import com.iquintero.kavern.core.network.ServerAnswer
 import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.sync.ProgressSyncWorker
@@ -30,9 +31,10 @@ import com.iquintero.kavern.domain.model.ReaderTimeLeft
 import com.iquintero.kavern.domain.model.ReaderTocItem
 import com.iquintero.kavern.domain.repository.ReaderRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
@@ -53,6 +55,7 @@ internal class GrimmoryReaderRepository(
     private val storage = DownloadStorageManager(context, appPreferences)
     private val recorder = ReadingSessionRecorder(readerDao)
     private val tocCache = mutableMapOf<Int, List<ReaderTocItem>>()
+    private val serverCalls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override suspend fun getPageResult(
         chapterId: Int,
@@ -79,9 +82,10 @@ internal class GrimmoryReaderRepository(
             // Without the server: a downloaded copy, else the text of a page that was read before (images need the server).
             return downloaded() ?: cached?.let { ReaderPageResult(it, false) } ?: throw PageNotDownloadedException()
         }
-        if (preferOffline) downloaded()?.let { return it }
+        // A copy on the device is used at once while the server has not been heard from, instead of waiting to find out.
+        if (preferOffline || !connectivity.isConfirmed()) downloaded()?.let { return it }
         return try {
-            val html = io { reading.page(chapterId, page) }
+            val html = ask { reading.page(chapterId, page) }?.value ?: throw IOException("The server did not answer")
             readerDao.upsertPage(CachedPageEntity(chapterId = chapterId, page = page, html = html, updatedAt = System.currentTimeMillis()))
             ReaderPageResult(html, false)
         } catch (e: CancellationException) {
@@ -110,8 +114,9 @@ internal class GrimmoryReaderRepository(
         val local = readerDao.getLocalProgress(chapterId)?.toDomain()
         if (!isOnlineAllowed()) return local
         val remote =
-            runCatchingCancellable { io { reading.place(chapterId) } }
+            runCatchingCancellable { ask { reading.place(chapterId) } }
                 .getOrNull()
+                ?.value
                 ?.let { ReaderProgress(chapterId, it.page, it.scrollId, chapterId, chapterId, null, it.updatedAtMs) }
         // What was read on this device and not yet sent wins when it is newer than what the server has.
         return if (local != null && (remote == null || local.lastModifiedUtcMillis > remote.lastModifiedUtcMillis)) local else remote
@@ -171,8 +176,10 @@ internal class GrimmoryReaderRepository(
     override suspend fun getBookInfo(chapterId: Int): ReaderBookInfo? =
         runCatchingCancellable {
             if (!isOnlineAllowed()) return@runCatchingCancellable offlineInfo(chapterId)
-            io {
-                val book = server.catalog.book(chapterId) ?: return@io null
+            // What is on the device is as good as what the server would say, so it is used while the server is not confirmed.
+            if (!connectivity.isConfirmed()) offlineInfo(chapterId)?.let { return@runCatchingCancellable it }
+            ask {
+                val book = server.catalog.book(chapterId) ?: return@ask null
                 ReaderBookInfo(
                     pages = reading.parts(book),
                     seriesId = book.id,
@@ -180,7 +187,7 @@ internal class GrimmoryReaderRepository(
                     libraryId = book.libraryId,
                     title = book.title,
                 )
-            }
+            }?.value
         }.getOrNull() ?: offlineInfo(chapterId)
 
     override suspend fun getLocalProgress(chapterId: Int): ReaderProgress? = readerDao.getLocalProgress(chapterId)?.toDomain()
@@ -190,7 +197,7 @@ internal class GrimmoryReaderRepository(
     override suspend fun getToc(chapterId: Int): List<ReaderTocItem> {
         synchronized(tocCache) { tocCache[chapterId] }?.let { return it }
         if (!isOnlineAllowed()) return emptyList()
-        val toc = runCatchingCancellable { io { reading.contents(chapterId) } }.getOrDefault(emptyList())
+        val toc = runCatchingCancellable { ask { reading.contents(chapterId) }?.value }.getOrNull().orEmpty()
         if (toc.isNotEmpty()) synchronized(tocCache) { tocCache[chapterId] = toc }
         return toc
     }
@@ -211,7 +218,7 @@ internal class GrimmoryReaderRepository(
 
     override suspend fun uploadReadingSessions() {
         if (!isOnlineAllowed()) return
-        runCatchingCancellable { ReadingSessionUploader(readerDao).upload { session -> io { server.sessions.record(session) }.let { true } } }
+        runCatchingCancellable { ReadingSessionUploader(readerDao).upload { session -> ask { server.sessions.record(session) } != null } }
     }
 
     override suspend fun syncLocalProgress(): Boolean {
@@ -250,21 +257,26 @@ internal class GrimmoryReaderRepository(
         bookId: Int,
         step: Int,
     ): ReaderChapterNav? =
-        runCatchingCancellable { io { reading.neighbour(bookId, step) } }
+        runCatchingCancellable { ask { reading.neighbour(bookId, step) } }
             .getOrNull()
+            ?.value
             ?.let { ReaderChapterNav(it, it, it) }
 
     private suspend fun setStatus(
         ids: List<Int>,
         status: String,
     ) {
-        runCatchingCancellable { io { reading.setStatus(ids, status) } }
+        runCatchingCancellable { ask { reading.setStatus(ids, status) } }
     }
 
     private suspend fun send(progress: ReaderProgress): ProgressUploadResult =
         try {
-            io { reading.save(progress.chapterId, progress.page ?: 0, progress.bookScrollId) }
-            ProgressUploadResult.Sent
+            // No answer in time is kept to be sent later, like any other failure to reach the server.
+            if (ask { reading.save(progress.chapterId, progress.page ?: 0, progress.bookScrollId) } == null) {
+                ProgressUploadResult.RetryableFailure
+            } else {
+                ProgressUploadResult.Sent
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: GrimmoryHttpException) {
@@ -328,7 +340,8 @@ internal class GrimmoryReaderRepository(
 
     private fun isOnlineAllowed(): Boolean = connectivity.canUseServer()
 
-    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+    /** Asks the server, but waits only a short while for one that has not been heard from; see [ServerConnectivity.askServerBlocking]. */
+    private suspend fun <T> ask(block: () -> T): ServerAnswer<T>? = connectivity.askServerBlocking(serverCalls, block)
 
     private companion object {
         const val SESSION_UPLOAD_THROTTLE_MS = 60_000L
