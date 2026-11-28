@@ -5,9 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.iquintero.kavern.core.downloadv2.DownloadPaths
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.data.download.DownloadPaths
 import com.iquintero.kavern.domain.repository.ReaderRepository
 import com.iquintero.kavern.ui.reader.renderer.PdfReader
 import com.iquintero.kavern.ui.reader.viewmodel.PdfReaderViewModel

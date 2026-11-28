@@ -1,8 +1,5 @@
 package com.iquintero.kavern.core.network
 
-import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
-import com.iquintero.kavern.core.storage.GrimmoryConfig
-import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.storage.ServerConfig
 import okhttp3.Call
 import okhttp3.HttpUrl
@@ -38,16 +35,6 @@ private fun readCaCertificate(bytes: ByteArray): X509Certificate {
 }
 
 internal fun HttpUrl.isSameOrigin(other: HttpUrl): Boolean = scheme == other.scheme && host == other.host && port == other.port
-
-/** Calls to the server [config] points to: a Kavita server as it is, a Grimmory server through its sign-in. */
-internal fun OkHttpClient.forServer(
-    config: ServerConfig,
-    grimmory: GrimmoryServers,
-): Call.Factory =
-    when (config) {
-        is GrimmoryConfig -> grimmory.callsFor(this, config)
-        is KavitaConfig -> forServerCa(config)
-    }
 
 /** Calls to the configured server, trusting its own certificate authority when one was chosen. */
 internal fun OkHttpClient.forServerCa(config: ServerConfig): Call.Factory {

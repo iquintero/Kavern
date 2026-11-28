@@ -47,11 +47,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.grimmory.grimmoryLogin
-import com.iquintero.kavern.core.network.grimmory.grimmoryPasswordSecret
 import com.iquintero.kavern.core.network.isSameOrigin
 import com.iquintero.kavern.core.network.readKavitaCaCertificate
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.grimmoryLogin
+import com.iquintero.kavern.core.storage.grimmoryPasswordSecret
 import com.iquintero.kavern.core.storage.toGrimmory
 import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.repository.AuthRepository

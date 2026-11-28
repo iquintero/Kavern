@@ -1,6 +1,6 @@
 package com.iquintero.kavern.core.storage
 
-import com.iquintero.kavern.core.network.grimmory.GrimmoryAccount
+import com.iquintero.kavern.core.storage.GrimmoryAccount
 import com.iquintero.kavern.domain.model.AppConfig
 
 /**

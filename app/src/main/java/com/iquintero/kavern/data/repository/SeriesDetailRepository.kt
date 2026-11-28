@@ -1,8 +1,8 @@
 package com.iquintero.kavern.data.repository
 
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.api.KavitaApis
 import com.iquintero.kavern.data.api.dto.AnnotationDto
 import com.iquintero.kavern.data.api.dto.AppUserCollectionDto
 import com.iquintero.kavern.data.api.dto.BookmarkDto

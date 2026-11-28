@@ -12,10 +12,10 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.iquintero.kavern.core.di.AppContainer
 import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.sessions.SESSION_GAP_MS
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaProfile
 import com.iquintero.kavern.core.util.runCatchingCancellable
+import com.iquintero.kavern.data.sessions.SESSION_GAP_MS
 import com.iquintero.kavern.domain.repository.ReaderRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first

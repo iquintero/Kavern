@@ -38,10 +38,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.util.runCatchingCancellable
+import com.iquintero.kavern.data.grimmory.DownloadEntry
+import com.iquintero.kavern.data.grimmory.GrimmoryBooks
+import com.iquintero.kavern.data.grimmory.GrimmoryDownloads
 import com.iquintero.kavern.domain.model.DownloadState
-import com.iquintero.kavern.grimmory.DownloadEntry
-import com.iquintero.kavern.grimmory.GrimmoryBooks
-import com.iquintero.kavern.grimmory.GrimmoryDownloads
 import com.iquintero.kavern.ui.common.ServerConnectionIndicator
 import com.iquintero.kavern.ui.common.rememberServerConnection
 import com.iquintero.kavern.ui.library.MessageState

@@ -23,11 +23,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.grimmory.GrimmoryHttpException
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.sync.ProgressSyncWorker
 import com.iquintero.kavern.core.util.runCatchingCancellable
+import com.iquintero.kavern.data.grimmory.GrimmoryHttpException
 import com.iquintero.kavern.ui.common.LocalSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

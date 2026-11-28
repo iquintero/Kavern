@@ -1,9 +1,6 @@
 package com.iquintero.kavern.data.repository
 
 import android.content.Context
-import com.iquintero.kavern.core.downloadv2.DownloadPaths
-import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
@@ -11,7 +8,10 @@ import com.iquintero.kavern.core.storage.KavitaProfile
 import com.iquintero.kavern.core.sync.ProgressSyncWorker
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.api.KavitaApi
+import com.iquintero.kavern.data.api.KavitaApis
 import com.iquintero.kavern.data.api.dto.BookChapterItemDto
+import com.iquintero.kavern.data.download.DownloadPaths
+import com.iquintero.kavern.data.download.DownloadStorageManager
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.dao.ReaderDao
 import com.iquintero.kavern.data.local.db.entity.CachedPageEntity
@@ -421,8 +421,8 @@ class ReaderRepositoryImpl(
         val job =
             DownloadJobV2Entity(
                 type = DownloadJobV2Entity.TYPE_CHAPTER,
-                format = com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2.FORMAT_PDF,
-                strategy = com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2.FORMAT_PDF,
+                format = com.iquintero.kavern.data.download.strategies.PdfDownloadStrategyV2.FORMAT_PDF,
+                strategy = com.iquintero.kavern.data.download.strategies.PdfDownloadStrategyV2.FORMAT_PDF,
                 seriesId = seriesId,
                 volumeId = volumeId,
                 chapterId = chapterId,

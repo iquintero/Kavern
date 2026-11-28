@@ -1,9 +1,9 @@
 // data/repository/CollectionsRepositoryImpl.kt
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.data.api.KavitaApis
 import com.iquintero.kavern.data.mapper.toDomain
 import com.iquintero.kavern.domain.model.Collection
 import com.iquintero.kavern.domain.model.Series

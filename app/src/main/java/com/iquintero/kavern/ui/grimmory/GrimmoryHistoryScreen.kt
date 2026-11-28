@@ -57,10 +57,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.grimmory.GrimmorySession
 import com.iquintero.kavern.core.util.runCatchingCancellable
+import com.iquintero.kavern.data.grimmory.GrimmoryBooks
+import com.iquintero.kavern.data.grimmory.GrimmorySession
 import com.iquintero.kavern.domain.repository.ReaderRepository
-import com.iquintero.kavern.grimmory.GrimmoryBooks
 import com.iquintero.kavern.ui.common.ServerConnectionIndicator
 import com.iquintero.kavern.ui.common.rememberServerConnection
 import com.iquintero.kavern.ui.library.MessageState

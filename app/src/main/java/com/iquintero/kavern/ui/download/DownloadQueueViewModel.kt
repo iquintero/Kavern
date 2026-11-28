@@ -5,14 +5,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.downloadv2.DownloadManagerV2
-import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.VolumeDto
+import com.iquintero.kavern.data.cache.CacheManager
+import com.iquintero.kavern.data.download.DownloadManagerV2
+import com.iquintero.kavern.data.download.DownloadStorageManager
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity

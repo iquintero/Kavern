@@ -42,9 +42,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Library
 import com.iquintero.kavern.domain.model.Series

@@ -11,8 +11,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.iquintero.kavern.core.network.grimmory.grimmorySecret
 import com.iquintero.kavern.core.prefetch.PrefetchPolicy
+import com.iquintero.kavern.core.storage.grimmorySecret
 import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.Collection
 import kotlinx.coroutines.Dispatchers

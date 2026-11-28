@@ -1,12 +1,12 @@
 package com.iquintero.kavern.ui.reader.screen
 
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.forServer
-import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
 import com.iquintero.kavern.core.network.testConnectivity
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.storage.ServerConfig
+import com.iquintero.kavern.data.grimmory.GrimmoryServers
+import com.iquintero.kavern.data.grimmory.forServer
 import com.iquintero.kavern.data.repository.LocalHttpServer
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After

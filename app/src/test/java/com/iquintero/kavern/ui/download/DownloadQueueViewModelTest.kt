@@ -1,8 +1,8 @@
 package com.iquintero.kavern.ui.download
 
-import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

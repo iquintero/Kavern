@@ -39,11 +39,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
+import com.iquintero.kavern.data.cache.CacheManager
+import com.iquintero.kavern.data.download.DownloadStorageManager
 import com.iquintero.kavern.domain.model.Collection
 import com.iquintero.kavern.ui.common.LocalSession
 import kotlinx.coroutines.Dispatchers

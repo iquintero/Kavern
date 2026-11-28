@@ -7,13 +7,13 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.di.SessionContainer
 import com.iquintero.kavern.core.storage.GrimmoryConfig
+import com.iquintero.kavern.data.cache.CacheManager
+import com.iquintero.kavern.data.grimmory.GrimmoryBooks
+import com.iquintero.kavern.data.grimmory.GrimmoryDownloads
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.ReaderRepository
-import com.iquintero.kavern.grimmory.GrimmoryBooks
-import com.iquintero.kavern.grimmory.GrimmoryDownloads
 import com.iquintero.kavern.ui.grimmory.GrimmoryBookScreen
 import com.iquintero.kavern.ui.grimmory.GrimmoryDownloadsScreen
 import com.iquintero.kavern.ui.grimmory.GrimmoryHistoryScreen

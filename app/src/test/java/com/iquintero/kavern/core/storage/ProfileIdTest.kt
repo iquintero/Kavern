@@ -1,7 +1,7 @@
 package com.iquintero.kavern.core.storage
 
-import com.iquintero.kavern.core.network.grimmory.grimmoryPasswordSecret
-import com.iquintero.kavern.core.network.grimmory.grimmorySecret
+import com.iquintero.kavern.core.storage.grimmoryPasswordSecret
+import com.iquintero.kavern.core.storage.grimmorySecret
 import com.iquintero.kavern.domain.model.AppConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

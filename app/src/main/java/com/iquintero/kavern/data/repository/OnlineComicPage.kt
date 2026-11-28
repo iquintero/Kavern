@@ -8,9 +8,9 @@ import coil.memory.MemoryCache
 import coil.network.HttpException
 import coil.request.ErrorResult
 import coil.request.ImageResult
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.isSameOrigin
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.api.KavitaApis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

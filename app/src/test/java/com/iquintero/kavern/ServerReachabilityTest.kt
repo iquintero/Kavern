@@ -1,8 +1,8 @@
 package com.iquintero.kavern
 
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.api.KavitaApis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

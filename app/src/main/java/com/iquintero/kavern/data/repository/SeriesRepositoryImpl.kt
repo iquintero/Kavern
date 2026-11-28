@@ -1,13 +1,13 @@
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.api.KavitaApis
 import com.iquintero.kavern.data.api.dto.FilterV2Dto
 import com.iquintero.kavern.data.api.dto.SortOptionDto
+import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.mapper.toDomain
 import com.iquintero.kavern.data.mapper.toFilterV2Dto
 import com.iquintero.kavern.domain.model.RecentlyUpdatedSeriesItem

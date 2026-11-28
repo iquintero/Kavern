@@ -1,7 +1,7 @@
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.api.KavitaApis
 import com.iquintero.kavern.data.api.dto.BookChapterItemDto
 import com.iquintero.kavern.data.api.dto.MarkVolumeReadDto
 import com.iquintero.kavern.data.api.dto.ReaderProgressDto

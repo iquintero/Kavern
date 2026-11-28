@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.grimmory.GrimmoryBook
+import com.iquintero.kavern.data.grimmory.GrimmoryBook
 import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.ui.common.COVER_ASPECT_RATIO
 import com.iquintero.kavern.ui.common.CoverProgressBar

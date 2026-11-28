@@ -6,8 +6,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.cache.LibraryV2CacheKeys
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
@@ -18,6 +16,8 @@ import com.iquintero.kavern.data.api.dto.FilterDefinitionDto
 import com.iquintero.kavern.data.api.dto.LanguageDto
 import com.iquintero.kavern.data.api.dto.LibraryDto
 import com.iquintero.kavern.data.api.dto.NamedDto
+import com.iquintero.kavern.data.cache.CacheManager
+import com.iquintero.kavern.data.cache.LibraryV2CacheKeys
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.repository.BrowseMetadataRepository

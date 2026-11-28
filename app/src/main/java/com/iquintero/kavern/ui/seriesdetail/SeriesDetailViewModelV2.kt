@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
@@ -16,6 +15,7 @@ import com.iquintero.kavern.data.api.dto.MarkSeriesDto
 import com.iquintero.kavern.data.api.dto.ReaderProgressDto
 import com.iquintero.kavern.data.api.dto.SeriesDetailDto
 import com.iquintero.kavern.data.api.dto.SeriesDto
+import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.mapper.toDomain
 import com.iquintero.kavern.data.mapper.toDto
 import com.iquintero.kavern.data.repository.ChangeResult

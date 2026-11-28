@@ -1,12 +1,12 @@
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.network.KavitaApis
-import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
-import com.iquintero.kavern.core.network.grimmory.grimmoryPasswordSecret
-import com.iquintero.kavern.core.network.grimmory.grimmorySecret
 import com.iquintero.kavern.core.network.testConnectivity
 import com.iquintero.kavern.core.storage.GrimmoryConfig
+import com.iquintero.kavern.core.storage.grimmoryPasswordSecret
+import com.iquintero.kavern.core.storage.grimmorySecret
 import com.iquintero.kavern.core.storage.toServer
+import com.iquintero.kavern.data.api.KavitaApis
+import com.iquintero.kavern.data.grimmory.GrimmoryServers
 import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.repository.KavitaConnectionException
 import com.iquintero.kavern.domain.repository.KavitaConnectionException.Problem

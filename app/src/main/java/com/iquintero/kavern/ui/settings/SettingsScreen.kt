@@ -40,10 +40,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.toServer
+import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.ui.settings.screens.SettingsAboutScreen
 import com.iquintero.kavern.ui.settings.screens.SettingsAdvancedScreen

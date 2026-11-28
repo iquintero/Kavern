@@ -1,7 +1,7 @@
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.api.KavitaApis
 import com.iquintero.kavern.data.api.dto.CollectionDto
 import com.iquintero.kavern.data.api.dto.DecodeFilterRequest
 import com.iquintero.kavern.data.api.dto.FilterDefinitionDto

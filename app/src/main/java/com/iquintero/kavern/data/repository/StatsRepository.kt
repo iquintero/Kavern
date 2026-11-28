@@ -1,7 +1,7 @@
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.api.KavitaApis
 import com.iquintero.kavern.data.api.dto.DateTimePagesReadOnADayCountDto
 import com.iquintero.kavern.data.api.dto.Int32StatCountDto
 import com.iquintero.kavern.data.api.dto.UserReadStatisticsDto

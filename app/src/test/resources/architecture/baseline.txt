@@ -1,16 +1,4 @@
 # Imports that break the layering rules in ArchitectureTest, by rule and file. This list may only shrink.
-core-infrastructure-does-not-know-data|core/cache/CacheManager.kt=1
-core-infrastructure-does-not-know-data|core/cache/CacheManagerImpl.kt=26
-core-infrastructure-does-not-know-data|core/downloadv2/DownloadQueueRunner.kt=3
-core-infrastructure-does-not-know-data|core/downloadv2/DownloadStorageManager.kt=4
-core-infrastructure-does-not-know-data|core/downloadv2/strategies/ChapterImageArchiveDownloadStrategyV2.kt=3
-core-infrastructure-does-not-know-data|core/downloadv2/strategies/DownloadApiStrategyV2.kt=3
-core-infrastructure-does-not-know-data|core/downloadv2/strategies/EpubDownloadStrategyV2.kt=3
-core-infrastructure-does-not-know-data|core/downloadv2/strategies/PdfDownloadStrategyV2.kt=3
-core-infrastructure-does-not-know-data|core/network/KavitaApis.kt=1
-core-infrastructure-does-not-know-data|core/network/grimmory/GrimmorySessions.kt=1
-core-infrastructure-does-not-know-data|core/sessions/ReadingSessionUploader.kt=2
-core-infrastructure-does-not-know-data|core/sessions/ReadingSessions.kt=2
 ui-does-not-reach-into-network-or-database-types|ui/browse/BrowseViewModel.kt=8
 ui-does-not-reach-into-network-or-database-types|ui/common/DownloadStateResolver.kt=4
 ui-does-not-reach-into-network-or-database-types|ui/common/SeriesDownloadStates.kt=1

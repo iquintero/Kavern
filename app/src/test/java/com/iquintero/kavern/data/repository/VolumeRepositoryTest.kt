@@ -1,8 +1,8 @@
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.api.KavitaApis
 import com.iquintero.kavern.data.api.dto.ReaderProgressDto
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking

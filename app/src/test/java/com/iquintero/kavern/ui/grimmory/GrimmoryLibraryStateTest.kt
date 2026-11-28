@@ -1,6 +1,6 @@
 package com.iquintero.kavern.ui.grimmory
 
-import com.iquintero.kavern.core.network.grimmory.GrimmoryBook
+import com.iquintero.kavern.data.grimmory.GrimmoryBook
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

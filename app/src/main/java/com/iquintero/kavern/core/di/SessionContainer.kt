@@ -1,14 +1,5 @@
 package com.iquintero.kavern.core.di
 
-import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.cache.CacheManagerImpl
-import com.iquintero.kavern.core.downloadv2.DownloadManagerV2
-import com.iquintero.kavern.core.downloadv2.DownloadStrategyV2
-import com.iquintero.kavern.core.downloadv2.strategies.ChapterImageArchiveDownloadStrategyV2
-import com.iquintero.kavern.core.downloadv2.strategies.DownloadApiStrategyV2
-import com.iquintero.kavern.core.downloadv2.strategies.EpubDownloadStrategyV2
-import com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
@@ -17,6 +8,18 @@ import com.iquintero.kavern.core.storage.KavitaProfile
 import com.iquintero.kavern.core.storage.KavitaSession
 import com.iquintero.kavern.core.storage.ServerConfig
 import com.iquintero.kavern.core.storage.toServer
+import com.iquintero.kavern.data.api.KavitaApis
+import com.iquintero.kavern.data.cache.CacheManager
+import com.iquintero.kavern.data.cache.CacheManagerImpl
+import com.iquintero.kavern.data.download.DownloadManagerV2
+import com.iquintero.kavern.data.download.DownloadStrategyV2
+import com.iquintero.kavern.data.download.strategies.ChapterImageArchiveDownloadStrategyV2
+import com.iquintero.kavern.data.download.strategies.DownloadApiStrategyV2
+import com.iquintero.kavern.data.download.strategies.EpubDownloadStrategyV2
+import com.iquintero.kavern.data.download.strategies.PdfDownloadStrategyV2
+import com.iquintero.kavern.data.grimmory.GrimmoryBooks
+import com.iquintero.kavern.data.grimmory.GrimmoryDownloads
+import com.iquintero.kavern.data.grimmory.GrimmoryReaderRepository
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.repository.AuthRepositoryImpl
 import com.iquintero.kavern.data.repository.BrowseMetadataRepository
@@ -37,9 +40,6 @@ import com.iquintero.kavern.domain.repository.PersonRepository
 import com.iquintero.kavern.domain.repository.ReaderRepository
 import com.iquintero.kavern.domain.repository.ReadingListRepository
 import com.iquintero.kavern.domain.repository.SeriesRepository
-import com.iquintero.kavern.grimmory.GrimmoryBooks
-import com.iquintero.kavern.grimmory.GrimmoryDownloads
-import com.iquintero.kavern.grimmory.GrimmoryReaderRepository
 import java.io.File
 
 /** The repositories of a Kavita server. A Grimmory server has its own, so these are only made when they are asked for. */

@@ -1,12 +1,12 @@
 package com.iquintero.kavern.data.repository
 
-import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.network.networkStatus
 import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.data.api.KavitaApis
+import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.domain.model.filter.SeriesQuery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

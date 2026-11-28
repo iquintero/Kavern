@@ -73,12 +73,10 @@ import androidx.navigation.navArgument
 import coil.ImageLoader
 import coil.compose.LocalImageLoader
 import coil.disk.DiskCache
-import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.di.AppContainer
 import com.iquintero.kavern.core.di.SessionContainer
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.ServerReachability
-import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.AppTheme
@@ -86,6 +84,8 @@ import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.storage.ServerConfig
 import com.iquintero.kavern.core.storage.toServer
+import com.iquintero.kavern.data.cache.CacheManager
+import com.iquintero.kavern.data.grimmory.forServer
 import com.iquintero.kavern.data.repository.ComicPageFallback
 import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.repository.AuthRepository

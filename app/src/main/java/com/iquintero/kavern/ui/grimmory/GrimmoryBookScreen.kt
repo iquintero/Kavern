@@ -53,11 +53,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.grimmory.GrimmoryBook
+import com.iquintero.kavern.data.grimmory.GrimmoryBook
+import com.iquintero.kavern.data.grimmory.GrimmoryBookDetails
+import com.iquintero.kavern.data.grimmory.GrimmoryBooks
+import com.iquintero.kavern.data.grimmory.GrimmoryDownloads
 import com.iquintero.kavern.domain.model.DownloadState
-import com.iquintero.kavern.grimmory.GrimmoryBookDetails
-import com.iquintero.kavern.grimmory.GrimmoryBooks
-import com.iquintero.kavern.grimmory.GrimmoryDownloads
 import com.iquintero.kavern.ui.common.StrongProgressBar
 import com.iquintero.kavern.ui.seriesdetail.utils.cleanHtml
 import com.iquintero.kavern.ui.theme.einkBorder
