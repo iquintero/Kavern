@@ -3,11 +3,9 @@ package com.iquintero.kavern.ui.download
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.cache.CacheManager
-import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
+import com.iquintero.kavern.domain.model.DownloadJobStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -35,23 +33,19 @@ class DownloadQueueViewModelTest {
         Dispatchers.resetMain()
     }
 
-    // The page only observes lists here, so every Flow the DAO returns can simply be empty.
-    private val dao: DownloadV2Dao =
-        Proxy.newProxyInstance(javaClass.classLoader, arrayOf(DownloadV2Dao::class.java)) { _, method, _ ->
-            if (Flow::class.java.isAssignableFrom(method.returnType)) emptyFlow<Any>() else null
-        } as DownloadV2Dao
-
     private val cache: CacheManager =
         Proxy.newProxyInstance(javaClass.classLoader, arrayOf(CacheManager::class.java)) { _, _, _ -> null } as CacheManager
 
     private val config = KavitaConfig(serverUrl = "http://server", apiKey = "key", imageApiKey = "image", userId = 1)
 
-    private fun viewModel(deleteDownload: suspend (Long) -> Boolean) =
+    private val downloads = FakeDownloadsRepository()
+    private var workerRequests = 0
+
+    private fun viewModel(deleteDownload: (Long) -> Boolean = { true }) =
         DownloadQueueViewModel(
-            downloadDao = dao,
+            downloads = downloads.also { it.deleteItemResult = deleteDownload },
             cacheManager = cache,
-            deleteDownload = deleteDownload,
-            enqueueWorker = {},
+            enqueueWorker = { workerRequests++ },
             configFlow = flowOf(config),
         )
 
@@ -85,5 +79,62 @@ class DownloadQueueViewModelTest {
     fun exposesTheServerConfigForCoverImages() =
         runTest {
             assertEquals(config, viewModel { true }.config.first { it.serverUrl.isNotBlank() })
+        }
+
+    // ---- the buttons on a download
+
+    @Test
+    fun cancelingAJobIsAllowedFromEveryStateButADoneOne() =
+        runTest {
+            viewModel().cancelTask(7)
+            val move = downloads.moves.single()
+            assertEquals(7L, move.jobId)
+            assertEquals(setOf(DownloadJobStatus.Pending, DownloadJobStatus.Running, DownloadJobStatus.Paused, DownloadJobStatus.Failed), move.from)
+            assertEquals(DownloadJobStatus.Canceled, move.to)
+        }
+
+    @Test
+    fun pausingAJobIsOnlyForOneThatIsWaitingOrRunning() =
+        runTest {
+            viewModel().pauseTask(7)
+            val move = downloads.moves.single()
+            assertEquals(setOf(DownloadJobStatus.Pending, DownloadJobStatus.Running), move.from)
+            assertEquals(DownloadJobStatus.Paused, move.to)
+        }
+
+    @Test
+    fun resumingAPausedJobQueuesItAgainAndWakesTheWorker() =
+        runTest {
+            viewModel().resumeTask(7)
+            val move = downloads.moves.single()
+            assertEquals(setOf(DownloadJobStatus.Paused), move.from)
+            assertEquals(DownloadJobStatus.Pending, move.to)
+            assertEquals("attempts are not reset for a paused job", false, move.resetRetries)
+            assertEquals(1, workerRequests)
+        }
+
+    @Test
+    fun retryingAFailedJobStartsItsAttemptsOver() =
+        runTest {
+            viewModel().retryTask(7)
+            val move = downloads.moves.single()
+            assertEquals(setOf(DownloadJobStatus.Failed), move.from)
+            assertEquals(true, move.resetRetries)
+            assertEquals(1, workerRequests)
+        }
+
+    @Test
+    fun theWorkerIsNotWokenWhenTheJobDidNotMove() =
+        runTest {
+            downloads.movesSucceed = false
+            viewModel().resumeTask(7)
+            assertEquals(0, workerRequests)
+        }
+
+    @Test
+    fun removingAJobForgetsIt() =
+        runTest {
+            viewModel().deleteTask(7)
+            assertEquals(listOf(7L), downloads.removedJobs)
         }
 }

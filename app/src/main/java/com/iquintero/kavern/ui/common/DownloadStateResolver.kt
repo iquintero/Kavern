@@ -3,8 +3,9 @@ package com.iquintero.kavern.ui.common
 import com.iquintero.kavern.data.api.dto.ChapterDto
 import com.iquintero.kavern.data.api.dto.SeriesDetailDto
 import com.iquintero.kavern.data.api.dto.VolumeDto
-import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.DownloadItemType
 import com.iquintero.kavern.domain.model.DownloadState
+import com.iquintero.kavern.domain.model.DownloadedItem
 import com.iquintero.kavern.domain.model.Format
 import java.io.File
 
@@ -13,10 +14,10 @@ object DownloadStateResolver {
         format: Format?,
         pagesHint: Int?,
         detail: SeriesDetailDto?,
-        items: List<DownloadedItemV2Entity>,
+        items: List<DownloadedItem>,
     ): DownloadState {
-        val completedPages = countCompleted(items, DownloadedItemV2Entity.TYPE_PAGE)
-        val completedFiles = countCompleted(items, DownloadedItemV2Entity.TYPE_FILE)
+        val completedPages = countCompleted(items, DownloadItemType.Page)
+        val completedFiles = countCompleted(items, DownloadItemType.File)
         val expected =
             if (isSingleFileFormat(format)) {
                 countChapters(detail)
@@ -36,10 +37,10 @@ object DownloadStateResolver {
     fun resolveVolumeState(
         format: Format?,
         volume: VolumeDto,
-        items: List<DownloadedItemV2Entity>,
+        items: List<DownloadedItem>,
     ): DownloadState {
-        val completedPages = countCompleted(items, DownloadedItemV2Entity.TYPE_PAGE)
-        val completedFiles = countCompleted(items, DownloadedItemV2Entity.TYPE_FILE)
+        val completedPages = countCompleted(items, DownloadItemType.Page)
+        val completedFiles = countCompleted(items, DownloadItemType.File)
         val expected =
             if (isSingleFileFormat(format)) {
                 volume.chapters?.size ?: 0
@@ -63,10 +64,10 @@ object DownloadStateResolver {
     fun resolveChapterState(
         format: Format?,
         chapter: ChapterDto,
-        items: List<DownloadedItemV2Entity>,
+        items: List<DownloadedItem>,
     ): DownloadState {
-        val completedPages = countCompleted(items, DownloadedItemV2Entity.TYPE_PAGE)
-        val completedFiles = countCompleted(items, DownloadedItemV2Entity.TYPE_FILE)
+        val completedPages = countCompleted(items, DownloadItemType.Page)
+        val completedFiles = countCompleted(items, DownloadItemType.File)
         val expected = if (isSingleFileFormat(format)) 1 else chapter.pages?.takeIf { it > 0 } ?: 0
         val completed =
             when {
@@ -115,8 +116,8 @@ object DownloadStateResolver {
     }
 
     private fun countCompleted(
-        items: List<DownloadedItemV2Entity>,
-        type: String,
+        items: List<DownloadedItem>,
+        type: DownloadItemType,
     ): Int =
         items
             .filter { it.type == type }

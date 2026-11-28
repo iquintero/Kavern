@@ -25,7 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.util.formatBytes
-import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
+import com.iquintero.kavern.domain.model.DownloadJob
+import com.iquintero.kavern.domain.model.DownloadJobType
 import com.iquintero.kavern.ui.common.PagedBox
 import com.iquintero.kavern.ui.common.ServerConnectionIndicator
 import com.iquintero.kavern.ui.common.pageScroller
@@ -165,11 +166,11 @@ fun DownloadQueueScreen(
 /** The chapter a job is for, or what kind of job it is when it covers more than one chapter. */
 @Composable
 private fun jobSubtitle(
-    job: DownloadJobV2Entity,
+    job: DownloadJob,
     lookup: DownloadLookup,
 ): String? =
     when (job.type) {
-        DownloadJobV2Entity.TYPE_CHAPTER -> lookup.chapterTitles[job.chapterId]
-        DownloadJobV2Entity.TYPE_VOLUME -> lookup.volumeNames[job.volumeId] ?: stringResource(R.string.download_type_volume)
+        DownloadJobType.Chapter -> lookup.chapterTitles[job.chapterId]
+        DownloadJobType.Volume -> lookup.volumeNames[job.volumeId] ?: stringResource(R.string.download_type_volume)
         else -> stringResource(R.string.download_type_series_all)
     }

@@ -1,20 +1,12 @@
 # Imports that break the layering rules in ArchitectureTest, by rule and file. This list may only shrink.
-ui-does-not-reach-into-network-or-database-types|ui/browse/BrowseViewModel.kt=8
-ui-does-not-reach-into-network-or-database-types|ui/common/DownloadStateResolver.kt=4
-ui-does-not-reach-into-network-or-database-types|ui/common/SeriesDownloadStates.kt=1
-ui-does-not-reach-into-network-or-database-types|ui/download/DownloadComponents.kt=1
-ui-does-not-reach-into-network-or-database-types|ui/download/DownloadGrouping.kt=2
-ui-does-not-reach-into-network-or-database-types|ui/download/DownloadQueueScreen.kt=1
-ui-does-not-reach-into-network-or-database-types|ui/download/DownloadQueueViewModel.kt=5
+ui-does-not-reach-into-network-or-database-types|ui/browse/BrowseViewModel.kt=5
+ui-does-not-reach-into-network-or-database-types|ui/common/DownloadStateResolver.kt=3
+ui-does-not-reach-into-network-or-database-types|ui/download/DownloadQueueViewModel.kt=1
 ui-does-not-reach-into-network-or-database-types|ui/history/HistoryModel.kt=2
 ui-does-not-reach-into-network-or-database-types|ui/history/HistoryScreen.kt=2
-ui-does-not-reach-into-network-or-database-types|ui/home/HomeViewModel.kt=2
-ui-does-not-reach-into-network-or-database-types|ui/library/LibraryV2ViewModel.kt=2
-ui-does-not-reach-into-network-or-database-types|ui/seriesdetail/SeriesDetailScreenV2.kt=3
+ui-does-not-reach-into-network-or-database-types|ui/seriesdetail/SeriesDetailScreenV2.kt=1
 ui-does-not-reach-into-network-or-database-types|ui/seriesdetail/SeriesDetailUiShared.kt=1
-ui-does-not-reach-into-network-or-database-types|ui/seriesdetail/SeriesDetailUiStateV2.kt=13
-ui-does-not-reach-into-network-or-database-types|ui/seriesdetail/SeriesDetailViewModelV2.kt=7
+ui-does-not-reach-into-network-or-database-types|ui/seriesdetail/SeriesDetailViewModelV2.kt=4
 ui-does-not-reach-into-network-or-database-types|ui/seriesdetail/VolumeDetailCache.kt=1
-ui-does-not-reach-into-network-or-database-types|ui/seriesdetail/VolumeDetailScreenV2.kt=3
-ui-does-not-reach-into-network-or-database-types|ui/settings/screens/SettingsDownloadScreen.kt=3
+ui-does-not-reach-into-network-or-database-types|ui/seriesdetail/VolumeDetailScreenV2.kt=2
 ui-does-not-reach-into-network-or-database-types|ui/settings/screens/SettingsStatsScreen.kt=3

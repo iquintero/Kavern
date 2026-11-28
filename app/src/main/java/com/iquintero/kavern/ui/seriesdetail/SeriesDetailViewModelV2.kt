@@ -11,25 +11,18 @@ import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.api.dto.ChapterDto
-import com.iquintero.kavern.data.api.dto.MarkSeriesDto
 import com.iquintero.kavern.data.api.dto.ReaderProgressDto
-import com.iquintero.kavern.data.api.dto.SeriesDetailDto
-import com.iquintero.kavern.data.api.dto.SeriesDto
 import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.mapper.toDomain
 import com.iquintero.kavern.data.mapper.toDto
 import com.iquintero.kavern.data.repository.ChangeResult
 import com.iquintero.kavern.data.repository.KavernDetailV2
 import com.iquintero.kavern.data.repository.SeriesDetailRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
-import retrofit2.Response
 
 class SeriesDetailViewModelV2(
     val seriesId: Int,

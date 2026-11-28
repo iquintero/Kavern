@@ -12,6 +12,7 @@ import com.iquintero.kavern.data.api.KavitaApis
 import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.cache.CacheManagerImpl
 import com.iquintero.kavern.data.download.DownloadManagerV2
+import com.iquintero.kavern.data.download.DownloadStorageManager
 import com.iquintero.kavern.data.download.DownloadStrategyV2
 import com.iquintero.kavern.data.download.strategies.ChapterImageArchiveDownloadStrategyV2
 import com.iquintero.kavern.data.download.strategies.DownloadApiStrategyV2
@@ -24,6 +25,7 @@ import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.repository.AuthRepositoryImpl
 import com.iquintero.kavern.data.repository.BrowseMetadataRepository
 import com.iquintero.kavern.data.repository.CollectionsRepositoryImpl
+import com.iquintero.kavern.data.repository.DownloadsRepositoryImpl
 import com.iquintero.kavern.data.repository.HistoryRepository
 import com.iquintero.kavern.data.repository.LibraryRepositoryImpl
 import com.iquintero.kavern.data.repository.PersonRepositoryImpl
@@ -35,6 +37,7 @@ import com.iquintero.kavern.data.repository.StatsRepository
 import com.iquintero.kavern.data.repository.VolumeRepository
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.CollectionsRepository
+import com.iquintero.kavern.domain.repository.DownloadsRepository
 import com.iquintero.kavern.domain.repository.LibraryRepository
 import com.iquintero.kavern.domain.repository.PersonRepository
 import com.iquintero.kavern.domain.repository.ReaderRepository
@@ -85,6 +88,8 @@ class SessionContainer internal constructor(
             app.appContext.getDatabasePath(profile.databaseName),
         )
     }
+
+    val downloadsRepository: DownloadsRepository by lazy { DownloadsRepositoryImpl(database, DownloadStorageManager(app.appContext, preferences)) }
 
     val authRepository: AuthRepository by lazy { AuthRepositoryImpl(preferences::updateKavitaConfig, kavitaApis, app.grimmory) }
 

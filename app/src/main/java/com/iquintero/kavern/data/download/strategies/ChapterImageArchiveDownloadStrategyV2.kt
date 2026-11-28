@@ -15,6 +15,7 @@ import com.iquintero.kavern.data.download.DownloadStrategyV2
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.DownloadJobType
 import com.iquintero.kavern.domain.model.Format
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -38,7 +39,7 @@ class ChapterImageArchiveDownloadStrategyV2(
     private val storageManager = DownloadStorageManager(appContext, appPreferences)
 
     override suspend fun enqueue(request: DownloadRequestV2): Long {
-        if (request.type != DownloadJobV2Entity.TYPE_CHAPTER) return -1L
+        if (request.type != DownloadJobType.Chapter) return -1L
         val chapterId = request.chapterId ?: return -1L
         val existing =
             downloadDao.getDownloadedFileForChapter(

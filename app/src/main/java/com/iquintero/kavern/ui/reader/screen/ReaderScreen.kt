@@ -2,7 +2,6 @@ package com.iquintero.kavern.ui.reader.screen
 
 import android.app.Activity
 import android.content.Context
-import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebView
 import android.widget.Toast
@@ -51,8 +50,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.ReaderPrefs

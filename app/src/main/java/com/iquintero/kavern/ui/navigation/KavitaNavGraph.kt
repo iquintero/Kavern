@@ -1,94 +1,16 @@
 package com.iquintero.kavern.ui.navigation
 
-import android.app.Activity
-import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import android.provider.Settings
-import android.view.KeyEvent
-import android.view.Window
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.WideNavigationRail
-import androidx.compose.material3.WideNavigationRailItem
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.os.LocaleListCompat
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import coil.ImageLoader
-import coil.compose.LocalImageLoader
-import coil.disk.DiskCache
 import com.iquintero.kavern.core.di.SessionContainer
-import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.ServerReachability
-import com.iquintero.kavern.core.network.guardApiKey
-import com.iquintero.kavern.core.storage.AppPreferences
-import com.iquintero.kavern.core.storage.AppTheme
 import com.iquintero.kavern.core.storage.KavitaConfig
-import com.iquintero.kavern.data.cache.CacheManager
-import com.iquintero.kavern.data.grimmory.forServer
-import com.iquintero.kavern.data.repository.ComicPageFallback
-import com.iquintero.kavern.domain.repository.AuthRepository
-import com.iquintero.kavern.domain.repository.CollectionsRepository
-import com.iquintero.kavern.domain.repository.LibraryRepository
-import com.iquintero.kavern.domain.repository.SeriesRepository
-import com.iquintero.kavern.ui.common.PageKeyEvents
 import com.iquintero.kavern.ui.download.DownloadQueueScreen
 import com.iquintero.kavern.ui.download.DownloadQueueViewModel
 import com.iquintero.kavern.ui.download.DownloadQueueViewModelFactory
@@ -97,18 +19,9 @@ import com.iquintero.kavern.ui.home.HomeScreen
 import com.iquintero.kavern.ui.library.LibraryV2Screen
 import com.iquintero.kavern.ui.navigation.MainScreen
 import com.iquintero.kavern.ui.reader.model.ReaderReturn
-import com.iquintero.kavern.ui.reader.screen.ReaderKeyEvents
 import com.iquintero.kavern.ui.reader.screen.ReaderScreen
 import com.iquintero.kavern.ui.seriesdetail.SeriesDetailScreenV2
 import com.iquintero.kavern.ui.settings.SettingsScreen
-import com.iquintero.kavern.ui.theme.KavernTheme
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import okhttp3.Dispatcher
-import okhttp3.OkHttpClient
-import java.util.concurrent.TimeUnit
 
 /** Kavita's screens and the routes between them. Kept exactly as they were when the app only spoke to Kavita. */
 @Suppress("LongMethod", "LongParameterList")
@@ -202,7 +115,7 @@ internal fun NavGraphBuilder.kavitaGraph(
     }
     composable(MainScreen.Downloads.route) {
         val vm: DownloadQueueViewModel =
-            viewModel(factory = DownloadQueueViewModelFactory.create(appPreferences, cacheManager, session.database, session.network))
+            viewModel(factory = DownloadQueueViewModelFactory.create(session.downloadsRepository, appPreferences, cacheManager, session.network))
         DownloadQueueScreen(
             viewModel = vm,
             onOpenSeries = { seriesId -> navController.navigate("series/$seriesId") },

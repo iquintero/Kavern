@@ -1,10 +1,8 @@
 package com.iquintero.kavern.data.grimmory
 
 import com.iquintero.kavern.core.network.ServerConnectivity
-import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.data.grimmory.GrimmoryBook
 import com.iquintero.kavern.data.grimmory.GrimmoryServer
-import com.iquintero.kavern.data.grimmory.GrimmoryServers
 import com.iquintero.kavern.data.grimmory.GrimmorySession
 import com.iquintero.kavern.data.grimmory.num
 import com.iquintero.kavern.data.grimmory.str

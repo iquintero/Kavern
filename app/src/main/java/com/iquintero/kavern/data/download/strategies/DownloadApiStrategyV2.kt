@@ -14,6 +14,8 @@ import com.iquintero.kavern.data.download.DownloadStrategyV2
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.data.mapper.toJobType
+import com.iquintero.kavern.domain.model.DownloadJobType
 import com.iquintero.kavern.domain.model.Format
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -41,9 +43,9 @@ class DownloadApiStrategyV2(
         val (seriesId, volumeId, chapterId, endpoint) = resolveEndpoint(request) ?: return -1L
         val existing =
             when (request.type) {
-                DownloadJobV2Entity.TYPE_SERIES ->
+                DownloadJobType.Series ->
                     seriesId?.let { downloadDao.getDownloadedFileForSeries(it) }
-                DownloadJobV2Entity.TYPE_VOLUME ->
+                DownloadJobType.Volume ->
                     volumeId?.let { downloadDao.getDownloadedFileForVolume(it) }
                 else ->
                     chapterId?.let { downloadDao.getDownloadedFileForChapter(it) }
@@ -55,10 +57,10 @@ class DownloadApiStrategyV2(
             return existing.jobId
         }
         // A second request for a download that is already queued or running must not start another copy.
-        downloadDao.findUnfinishedJobId(key, request.type, chapterId, volumeId, seriesId)?.let { return it }
+        downloadDao.findUnfinishedJobId(key, request.storedType, chapterId, volumeId, seriesId)?.let { return it }
         val job =
             DownloadJobV2Entity(
-                type = request.type,
+                type = request.storedType,
                 format = request.format,
                 strategy = key,
                 seriesId = seriesId,
@@ -109,7 +111,7 @@ class DownloadApiStrategyV2(
         val (seriesId, volumeId, chapterId, endpoint) =
             resolveEndpoint(
                 DownloadRequestV2(
-                    type = job.type,
+                    type = job.type.toJobType(),
                     format = job.format ?: key,
                     seriesId = job.seriesId,
                     volumeId = job.volumeId,
@@ -170,11 +172,11 @@ class DownloadApiStrategyV2(
         val volumeId = request.volumeId
         val chapterId = request.chapterId
         return when (request.type) {
-            DownloadJobV2Entity.TYPE_SERIES ->
+            DownloadJobType.Series ->
                 seriesId?.let { Quad(seriesId, null, null, "/api/Download/series?seriesId=$it") }
-            DownloadJobV2Entity.TYPE_VOLUME ->
+            DownloadJobType.Volume ->
                 volumeId?.let { Quad(seriesId, volumeId, null, "/api/Download/volume?volumeId=$it") }
-            DownloadJobV2Entity.TYPE_CHAPTER ->
+            DownloadJobType.Chapter ->
                 chapterId?.let { Quad(seriesId, volumeId, chapterId, "/api/Download/chapter?chapterId=$it") }
             else -> null
         }

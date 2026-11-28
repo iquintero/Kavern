@@ -46,9 +46,10 @@ import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.download.DownloadStorageManager
-import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
-import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
-import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.DownloadItemStatus
+import com.iquintero.kavern.domain.model.DownloadItemType
+import com.iquintero.kavern.domain.model.DownloadJobStatus
+import com.iquintero.kavern.domain.repository.DownloadsRepository
 import com.iquintero.kavern.ui.common.LoadingIndicator
 import com.iquintero.kavern.ui.common.LocalSession
 import kotlinx.coroutines.Dispatchers
@@ -82,8 +83,8 @@ fun SettingsDownloadScreen(
     var showLocationConfirmDialog by remember { mutableStateOf(false) }
     var migrationInProgress by remember { mutableStateOf(false) }
 
-    val database = LocalSession.current.database
-    val downloadV2Dao = database.downloadV2Dao()
+    val session = LocalSession.current
+    val downloads = remember(session) { session.downloadsRepository }
     val downloadStorageManager =
         remember {
             DownloadStorageManager(context, appPreferences)
@@ -91,8 +92,8 @@ fun SettingsDownloadScreen(
 
     fun requestLocationChange(uri: String?) {
         scope.launch {
-            val pending = withContext(Dispatchers.IO) { downloadV2Dao.countJobsByStatus(DownloadJobV2Entity.STATUS_PENDING) }
-            val running = withContext(Dispatchers.IO) { downloadV2Dao.countJobsByStatus(DownloadJobV2Entity.STATUS_RUNNING) }
+            val pending = withContext(Dispatchers.IO) { downloads.countJobs(DownloadJobStatus.Pending) }
+            val running = withContext(Dispatchers.IO) { downloads.countJobs(DownloadJobStatus.Running) }
             if (pending > 0 || running > 0) {
                 Toast
                     .makeText(
@@ -302,7 +303,7 @@ fun SettingsDownloadScreen(
                 scope.launch {
                     val body =
                         withContext(Dispatchers.IO) {
-                            buildDownloadStats(context, downloadV2Dao, downloadStorageManager)
+                            buildDownloadStats(context, downloads, downloadStorageManager)
                         }
                     statsBody = body
                     statsLoading = false
@@ -325,7 +326,7 @@ fun SettingsDownloadScreen(
                         showClearDialog = false
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                clearDownloadV2(context, downloadV2Dao, downloadStorageManager)
+                                clearDownloadV2(context, downloads, downloadStorageManager)
                             }
                             Toast.makeText(context, context.getString(com.iquintero.kavern.R.string.settings_downloads_clear_downloaded_toast), Toast.LENGTH_SHORT).show()
                         }
@@ -385,7 +386,7 @@ fun SettingsDownloadScreen(
                         scope.launch {
                             val result =
                                 runCatchingCancellable {
-                                    downloadStorageManager.migrateDownloadLocation(database, target)
+                                    downloads.moveDownloadsTo(target)
                                 }
                             migrationInProgress = false
                             showLocationConfirmDialog = false
@@ -446,35 +447,34 @@ fun SettingsDownloadScreen(
 
 private suspend fun clearDownloadV2(
     context: android.content.Context,
-    downloadV2Dao: DownloadV2Dao,
+    downloads: DownloadsRepository,
     downloadStorageManager: DownloadStorageManager,
 ) {
     downloadStorageManager.clearAll()
-    downloadV2Dao.clearAllItems()
-    downloadV2Dao.clearAllJobs()
+    downloads.forgetEverything()
 }
 
 private suspend fun buildDownloadStats(
     context: android.content.Context,
-    downloadV2Dao: DownloadV2Dao,
+    downloads: DownloadsRepository,
     downloadStorageManager: DownloadStorageManager,
 ): String {
-    val completedItems = downloadV2Dao.getItemsByStatus(DownloadedItemV2Entity.STATUS_COMPLETED)
-    val pendingItems = downloadV2Dao.getItemsByStatus(DownloadedItemV2Entity.STATUS_PENDING)
-    val runningItems = downloadV2Dao.getItemsByStatus(DownloadedItemV2Entity.STATUS_RUNNING)
-    val failedItems = downloadV2Dao.getItemsByStatus(DownloadedItemV2Entity.STATUS_FAILED)
+    val completedItems = downloads.itemsWithStatus(DownloadItemStatus.Completed)
+    val pendingItems = downloads.itemsWithStatus(DownloadItemStatus.Pending)
+    val runningItems = downloads.itemsWithStatus(DownloadItemStatus.Running)
+    val failedItems = downloads.itemsWithStatus(DownloadItemStatus.Failed)
 
-    val pagesCompleted = completedItems.count { it.type == DownloadedItemV2Entity.TYPE_PAGE }
-    val filesCompleted = completedItems.count { it.type == DownloadedItemV2Entity.TYPE_FILE }
+    val pagesCompleted = completedItems.count { it.type == DownloadItemType.Page }
+    val filesCompleted = completedItems.count { it.type == DownloadItemType.File }
     val seriesCount = completedItems.mapNotNull { it.seriesId }.toSet().size
     val volumeCount = completedItems.mapNotNull { it.volumeId }.toSet().size
     val chapterCount = completedItems.mapNotNull { it.chapterId }.toSet().size
 
-    val jobTotal = downloadV2Dao.countJobs()
-    val jobPending = downloadV2Dao.countJobsByStatus(DownloadJobV2Entity.STATUS_PENDING)
-    val jobRunning = downloadV2Dao.countJobsByStatus(DownloadJobV2Entity.STATUS_RUNNING)
-    val jobFailed = downloadV2Dao.countJobsByStatus(DownloadJobV2Entity.STATUS_FAILED)
-    val jobCompleted = downloadV2Dao.countJobsByStatus(DownloadJobV2Entity.STATUS_COMPLETED)
+    val jobTotal = downloads.countJobs()
+    val jobPending = downloads.countJobs(DownloadJobStatus.Pending)
+    val jobRunning = downloads.countJobs(DownloadJobStatus.Running)
+    val jobFailed = downloads.countJobs(DownloadJobStatus.Failed)
+    val jobCompleted = downloads.countJobs(DownloadJobStatus.Completed)
 
     val itemsTotal = completedItems.size + pendingItems.size + runningItems.size + failedItems.size
     val diskBytes = downloadStorageManager.totalSize()

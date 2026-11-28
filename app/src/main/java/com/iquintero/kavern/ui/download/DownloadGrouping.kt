@@ -1,7 +1,8 @@
 package com.iquintero.kavern.ui.download
 
-import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
-import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.DownloadJob
+import com.iquintero.kavern.domain.model.DownloadJobStatus
+import com.iquintero.kavern.domain.model.DownloadedItem
 
 /** One downloaded chapter: every stored page or file that belongs to it. [label] is null when nothing useful is known. */
 data class DownloadedChapter(
@@ -28,7 +29,7 @@ data class DownloadedBook(
  * a single book would be dozens of rows. Most recently downloaded books come first.
  */
 fun groupDownloads(
-    items: List<DownloadedItemV2Entity>,
+    items: List<DownloadedItem>,
     lookup: DownloadLookup,
 ): List<DownloadedBook> =
     items
@@ -66,23 +67,23 @@ internal fun chapterLabel(
 
 private val activeStates =
     listOf(
-        DownloadJobV2Entity.STATUS_RUNNING,
-        DownloadJobV2Entity.STATUS_PENDING,
-        DownloadJobV2Entity.STATUS_PAUSED,
-        DownloadJobV2Entity.STATUS_FAILED,
+        DownloadJobStatus.Running,
+        DownloadJobStatus.Pending,
+        DownloadJobStatus.Paused,
+        DownloadJobStatus.Failed,
     )
 
 /**
  * Downloads that still need attention, running ones first and failed ones last. Finished and canceled jobs are
  * history, so the page leaves them out: what finished is already listed with the downloaded books.
  */
-fun activeDownloads(jobs: List<DownloadJobV2Entity>): List<DownloadJobV2Entity> =
+fun activeDownloads(jobs: List<DownloadJob>): List<DownloadJob> =
     jobs
         .filter { it.status in activeStates }
         .sortedWith(compareBy({ activeStates.indexOf(it.status) }, { it.createdAt }))
 
 /** Share of a job that is done, 0 to 100, or null while its size is not known yet. */
-fun downloadPercent(job: DownloadJobV2Entity): Int? {
+fun downloadPercent(job: DownloadJob): Int? {
     val total = job.totalItems ?: return null
     if (total <= 0) return null
     val done = (job.completedItems ?: 0).coerceIn(0, total)

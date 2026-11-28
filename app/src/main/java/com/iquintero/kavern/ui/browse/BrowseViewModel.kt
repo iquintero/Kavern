@@ -11,24 +11,23 @@ import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.core.util.userMessage
 import com.iquintero.kavern.data.api.dto.CollectionDto
-import com.iquintero.kavern.data.api.dto.DecodeFilterRequest
 import com.iquintero.kavern.data.api.dto.FilterDefinitionDto
 import com.iquintero.kavern.data.api.dto.LanguageDto
 import com.iquintero.kavern.data.api.dto.LibraryDto
 import com.iquintero.kavern.data.api.dto.NamedDto
 import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.cache.LibraryV2CacheKeys
-import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
-import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.repository.BrowseMetadataRepository
 import com.iquintero.kavern.data.repository.KavernDetailV2
 import com.iquintero.kavern.domain.model.DownloadState
+import com.iquintero.kavern.domain.model.DownloadedItem
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.model.filter.KavitaCombination
 import com.iquintero.kavern.domain.model.filter.KavitaSortField
 import com.iquintero.kavern.domain.model.filter.SmartFilter
 import com.iquintero.kavern.domain.model.filter.TriState
+import com.iquintero.kavern.domain.repository.DownloadsRepository
 import com.iquintero.kavern.domain.repository.SeriesRepository
 import com.iquintero.kavern.domain.usecase.AppliedFilter
 import com.iquintero.kavern.domain.usecase.BROWSE_FORMATS
@@ -79,7 +78,7 @@ class BrowseViewModel(
     private val cacheManager: CacheManager,
     private val metadata: BrowseMetadataRepository,
     private val networkMonitor: NetworkMonitor,
-    private val downloadDao: DownloadV2Dao,
+    private val downloads: DownloadsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BrowseUiState())
     val state: StateFlow<BrowseUiState> = _state
@@ -90,7 +89,7 @@ class BrowseViewModel(
 
     // Bumped by every reload, so a next-page request that started before it can tell its results are stale.
     private var generation = 0
-    private var lastDownloadedItems: List<DownloadedItemV2Entity> = emptyList()
+    private var lastDownloadedItems: List<DownloadedItem> = emptyList()
 
     init {
         reloadFirstPage()
@@ -408,8 +407,8 @@ class BrowseViewModel(
 
     private fun observeDownloadStates() {
         viewModelScope.launch {
-            downloadDao
-                .observeItemsByStatus(DownloadedItemV2Entity.STATUS_COMPLETED)
+            downloads
+                .completedItems()
                 .collectLatest { items ->
                     lastDownloadedItems = items
                     updateDownloadStates(items)
@@ -417,7 +416,7 @@ class BrowseViewModel(
         }
     }
 
-    private suspend fun updateDownloadStates(items: List<DownloadedItemV2Entity>) {
+    private suspend fun updateDownloadStates(items: List<DownloadedItem>) {
         val series = _state.value.series
         if (series.isEmpty()) {
             _state.update { it.copy(downloadStates = emptyMap()) }
@@ -564,7 +563,7 @@ class BrowseViewModel(
 
     private fun buildSeriesDownloadStates(
         seriesInfoById: Map<Int, SeriesDownloadInfo>,
-        downloadedItems: List<DownloadedItemV2Entity>,
+        downloadedItems: List<DownloadedItem>,
         cachedDetails: Map<Int, KavernDetailV2>,
     ): Map<Int, DownloadState> {
         val itemsBySeries =
@@ -606,11 +605,11 @@ class BrowseViewModel(
             cacheManager: CacheManager,
             metadata: BrowseMetadataRepository,
             networkMonitor: NetworkMonitor,
-            downloadDao: DownloadV2Dao,
+            downloads: DownloadsRepository,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
-                    BrowseViewModel(seriesRepository, appPreferences, cacheManager, metadata, networkMonitor, downloadDao)
+                    BrowseViewModel(seriesRepository, appPreferences, cacheManager, metadata, networkMonitor, downloads)
                 }
             }
     }

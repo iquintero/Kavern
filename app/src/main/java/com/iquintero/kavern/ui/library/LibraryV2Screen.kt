@@ -97,7 +97,7 @@ fun LibraryV2Screen(
                     personRepository,
                     cacheManager,
                     appPreferences,
-                    session.database.downloadV2Dao(),
+                    session.downloadsRepository,
                     session.connectivity,
                 ),
         )
@@ -110,7 +110,7 @@ fun LibraryV2Screen(
                     cacheManager,
                     session.kavita.browseMetadata,
                     session.network,
-                    session.database.downloadV2Dao(),
+                    session.downloadsRepository,
                 ),
         )
     val uiState by viewModel.state.collectAsState()

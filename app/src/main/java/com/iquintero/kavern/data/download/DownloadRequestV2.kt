@@ -1,5 +1,8 @@
 package com.iquintero.kavern.data.download
 
+import com.iquintero.kavern.data.mapper.toStored
+import com.iquintero.kavern.domain.model.DownloadJobType
+
 /**
  * Request used by Download V2 to enqueue a new job.
  *
@@ -13,7 +16,7 @@ package com.iquintero.kavern.data.download
  * @param priority Higher value means higher priority (strategy-defined).
  */
 data class DownloadRequestV2(
-    val type: String,
+    val type: DownloadJobType,
     val format: String,
     val seriesId: Int? = null,
     val volumeId: Int? = null,
@@ -21,4 +24,7 @@ data class DownloadRequestV2(
     val pageCount: Int? = null,
     val pageIndex: Int? = null,
     val priority: Int = 0,
-)
+) {
+    /** What the database keeps for the type. */
+    val storedType: String get() = type.toStored()
+}

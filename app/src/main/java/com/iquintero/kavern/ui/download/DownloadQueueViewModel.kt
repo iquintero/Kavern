@@ -12,11 +12,10 @@ import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.VolumeDto
 import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.download.DownloadManagerV2
-import com.iquintero.kavern.data.download.DownloadStorageManager
-import com.iquintero.kavern.data.local.db.KavernDatabase
-import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
-import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
-import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.DownloadJob
+import com.iquintero.kavern.domain.model.DownloadJobStatus
+import com.iquintero.kavern.domain.model.DownloadedItem
+import com.iquintero.kavern.domain.repository.DownloadsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -30,9 +29,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class DownloadQueueViewModel(
-    private val downloadDao: DownloadV2Dao,
+    private val downloads: DownloadsRepository,
     private val cacheManager: CacheManager,
-    private val deleteDownload: suspend (Long) -> Boolean,
     private val enqueueWorker: suspend () -> Unit,
     configFlow: Flow<KavitaConfig>,
 ) : ViewModel() {
@@ -45,8 +43,8 @@ class DownloadQueueViewModel(
         )
 
     val tasks =
-        downloadDao
-            .observeJobs()
+        downloads
+            .jobs()
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.Lazily,
@@ -54,8 +52,8 @@ class DownloadQueueViewModel(
             )
 
     val downloaded =
-        downloadDao
-            .observeItemsByStatus(DownloadedItemV2Entity.STATUS_COMPLETED)
+        downloads
+            .completedItems()
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.Lazily,
@@ -63,8 +61,8 @@ class DownloadQueueViewModel(
             )
     private val _lookup = MutableStateFlow(DownloadLookup())
     val lookup: StateFlow<DownloadLookup> = _lookup
-    private var lastTasks: List<DownloadJobV2Entity> = emptyList()
-    private var lastDownloaded: List<DownloadedItemV2Entity> = emptyList()
+    private var lastTasks: List<DownloadJob> = emptyList()
+    private var lastDownloaded: List<DownloadedItem> = emptyList()
 
     init {
         viewModelScope.launch {
@@ -83,35 +81,26 @@ class DownloadQueueViewModel(
 
     fun cancelTask(id: Long) {
         viewModelScope.launch {
-            downloadDao.transitionJob(
+            downloads.moveJob(
                 id,
-                listOf(
-                    DownloadJobV2Entity.STATUS_PENDING,
-                    DownloadJobV2Entity.STATUS_RUNNING,
-                    DownloadJobV2Entity.STATUS_PAUSED,
-                    DownloadJobV2Entity.STATUS_FAILED,
-                ),
-                DownloadJobV2Entity.STATUS_CANCELED,
+                setOf(DownloadJobStatus.Pending, DownloadJobStatus.Running, DownloadJobStatus.Paused, DownloadJobStatus.Failed),
+                DownloadJobStatus.Canceled,
             )
         }
     }
 
     fun pauseTask(id: Long) {
         viewModelScope.launch {
-            downloadDao.transitionJob(
-                id,
-                listOf(DownloadJobV2Entity.STATUS_PENDING, DownloadJobV2Entity.STATUS_RUNNING),
-                DownloadJobV2Entity.STATUS_PAUSED,
-            )
+            downloads.moveJob(id, setOf(DownloadJobStatus.Pending, DownloadJobStatus.Running), DownloadJobStatus.Paused)
         }
     }
 
     fun resumeTask(id: Long) {
-        requeueTask(id, DownloadJobV2Entity.STATUS_PAUSED)
+        requeueTask(id, DownloadJobStatus.Paused)
     }
 
     fun retryTask(id: Long) {
-        requeueTask(id, DownloadJobV2Entity.STATUS_FAILED)
+        requeueTask(id, DownloadJobStatus.Failed)
     }
 
     /** Removes downloaded items from the device, for example every page of a chapter. */
@@ -119,7 +108,7 @@ class DownloadQueueViewModel(
         viewModelScope.launch {
             itemIds.forEach { itemId ->
                 try {
-                    if (!deleteDownload(itemId)) LoggingManager.w("DownloadQueue", "Could not delete download item $itemId")
+                    if (!downloads.deleteItem(itemId)) LoggingManager.w("DownloadQueue", "Could not delete download item $itemId")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -131,24 +120,17 @@ class DownloadQueueViewModel(
 
     fun deleteTask(id: Long) {
         viewModelScope.launch {
-            downloadDao.clearItemsForJob(id)
-            downloadDao.deleteJob(id)
+            downloads.removeJob(id)
         }
     }
 
     private fun requeueTask(
         id: Long,
-        previousStatus: String,
+        previousStatus: DownloadJobStatus,
     ) {
         viewModelScope.launch {
-            val changed =
-                downloadDao.transitionJob(
-                    id,
-                    listOf(previousStatus),
-                    DownloadJobV2Entity.STATUS_PENDING,
-                    resetRetries = previousStatus == DownloadJobV2Entity.STATUS_FAILED,
-                )
-            if (changed != 0) enqueueWorker()
+            val changed = downloads.moveJob(id, setOf(previousStatus), DownloadJobStatus.Pending, resetRetries = previousStatus == DownloadJobStatus.Failed)
+            if (changed) enqueueWorker()
         }
     }
 
@@ -247,21 +229,19 @@ data class DownloadLookup(
     val chapterTitles: Map<Int, String> = emptyMap(),
 )
 
-/** Creates the view model by hand, since the app has no dependency injection. */
+/** Creates the view model by hand: it is made when the page is opened, from what the session holds. */
 object DownloadQueueViewModelFactory {
     fun create(
+        downloads: DownloadsRepository,
         preferences: AppPreferences,
         cacheManager: CacheManager,
-        db: KavernDatabase,
         network: NetworkMonitor,
     ): ViewModelProvider.Factory =
         viewModelFactory {
             initializer {
-                val storage = DownloadStorageManager(preferences.appContext, preferences)
                 DownloadQueueViewModel(
-                    db.downloadV2Dao(),
+                    downloads,
                     cacheManager,
-                    deleteDownload = { itemId -> storage.deleteDownload(db, itemId) },
                     enqueueWorker = { DownloadManagerV2.enqueueWorker(preferences, network) },
                     configFlow = preferences.kavitaConfigFlow,
                 )

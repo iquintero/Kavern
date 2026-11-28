@@ -101,7 +101,7 @@ internal class EpubDownloadStrategyV2(
         }
         val job =
             DownloadJobV2Entity(
-                type = request.type,
+                type = request.storedType,
                 format = request.format,
                 strategy = key,
                 seriesId = seriesId,

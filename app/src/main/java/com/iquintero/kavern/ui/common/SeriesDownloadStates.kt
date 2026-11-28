@@ -1,9 +1,9 @@
 package com.iquintero.kavern.ui.common
 
 import com.iquintero.kavern.data.cache.CacheManager
-import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.repository.KavernDetailV2
 import com.iquintero.kavern.domain.model.DownloadState
+import com.iquintero.kavern.domain.model.DownloadedItem
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.Series
 import kotlinx.coroutines.Dispatchers
@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 /** How much of each series is on the device, keyed by series id. */
 suspend fun resolveSeriesDownloadStates(
     series: List<Series>,
-    downloadedItems: List<DownloadedItemV2Entity>,
+    downloadedItems: List<DownloadedItem>,
     cacheManager: CacheManager,
 ): Map<Int, DownloadState> {
     if (series.isEmpty()) return emptyMap()

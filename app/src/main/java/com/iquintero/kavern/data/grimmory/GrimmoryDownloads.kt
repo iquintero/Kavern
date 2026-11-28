@@ -8,6 +8,7 @@ import com.iquintero.kavern.data.download.strategies.EpubDownloadStrategyV2
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.DownloadJobType
 import com.iquintero.kavern.domain.model.DownloadState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -78,7 +79,7 @@ internal class GrimmoryDownloads(
     ) {
         manager.enqueue(
             DownloadRequestV2(
-                type = DownloadJobV2Entity.TYPE_CHAPTER,
+                type = DownloadJobType.Chapter,
                 format = EpubDownloadStrategyV2.FORMAT_EPUB,
                 seriesId = bookId,
                 volumeId = bookId,

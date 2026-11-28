@@ -55,9 +55,11 @@ import com.iquintero.kavern.data.download.strategies.ChapterImageArchiveDownload
 import com.iquintero.kavern.data.download.strategies.DownloadApiStrategyV2
 import com.iquintero.kavern.data.download.strategies.EpubDownloadStrategyV2
 import com.iquintero.kavern.data.download.strategies.PdfDownloadStrategyV2
-import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.mapper.flattenToc
 import com.iquintero.kavern.data.repository.ChangeResult
+import com.iquintero.kavern.domain.model.DownloadItemStatus
+import com.iquintero.kavern.domain.model.DownloadItemType
+import com.iquintero.kavern.domain.model.DownloadJobType
 import com.iquintero.kavern.domain.model.DownloadState
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.repository.ReaderRepository
@@ -84,7 +86,7 @@ fun VolumeDetailScreenV2(
 ) {
     val context = LocalContext.current
     val session = LocalSession.current
-    val downloadDao = remember(session) { session.database.downloadV2Dao() }
+    val downloads = remember(session) { session.downloadsRepository }
     val volumes = remember(session) { session.kavita.volumes }
     val chapterDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
     val payload = remember(appPreferences.profile, volumeId) { VolumeDetailCache.get(appPreferences.profile, volumeId) }
@@ -186,13 +188,13 @@ fun VolumeDetailScreenV2(
     val coverUrl = volumeCoverUrl(config, volume.id) ?: seriesCoverUrl(config, payload.seriesId)
     val chapterList = volume.chapters.orEmpty()
     val downloadedItemsByVolume =
-        downloadDao
-            .observeItemsForVolume(volume.id)
+        downloads
+            .itemsOfVolume(volume.id)
             .collectAsState(initial = emptyList())
     val downloadedItemsForChapterFlow =
         remember(selectedChapterId) {
             if (selectedChapterId != null) {
-                downloadDao.observeItemsForChapter(selectedChapterId)
+                downloads.itemsOfChapter(selectedChapterId)
             } else {
                 flowOf(emptyList())
             }
@@ -377,13 +379,13 @@ fun VolumeDetailScreenV2(
                     val pdfDownloaded =
                         isSingleFile &&
                             downloadedItemsForChapter.value.any { item ->
-                                item.type == com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity.TYPE_FILE &&
-                                    item.status == com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity.STATUS_COMPLETED &&
+                                item.type == DownloadItemType.File &&
+                                    item.status == DownloadItemStatus.Completed &&
                                     isItemPathPresent(item.localPath)
                             }
                     val downloadedPages =
                         downloadedItemsForChapter.value
-                            .filter { it.status == com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity.STATUS_COMPLETED }
+                            .filter { it.status == DownloadItemStatus.Completed }
                             .filter { item -> isItemPathPresent(item.localPath) }
                             .mapNotNull { it.page }
                             .toSet()
@@ -405,7 +407,7 @@ fun VolumeDetailScreenV2(
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             if (isDownloaded) {
                                 scope.launch {
-                                    downloadDao.deleteItemsForChapterPage(chapter.id, page)
+                                    downloads.forgetChapterPage(chapter.id, page)
                                 }
                             } else {
                                 if (!isEpub) {
@@ -420,7 +422,7 @@ fun VolumeDetailScreenV2(
                                 scope.launch {
                                     val request =
                                         DownloadRequestV2(
-                                            type = DownloadJobV2Entity.TYPE_CHAPTER,
+                                            type = DownloadJobType.Chapter,
                                             format = formatKeyForVolume(payload.formatId),
                                             seriesId = payload.seriesId,
                                             volumeId = volume.id,
@@ -578,11 +580,11 @@ fun VolumeDetailScreenV2(
                             },
                             onChapterLongPress = { chapter, index ->
                                 scope.launch {
-                                    val items = downloadDao.getItemsForChapter(chapter.id)
+                                    val items = downloads.chapterItems(chapter.id)
                                     val completed =
                                         items.count { item ->
                                             item.status ==
-                                                com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity.STATUS_COMPLETED &&
+                                                DownloadItemStatus.Completed &&
                                                 isItemPathPresent(item.localPath)
                                         }
                                     val expected =
@@ -699,8 +701,7 @@ fun VolumeDetailScreenV2(
                                 val chapter = chapter ?: return@Button
                                 if (downloadChapterState == DownloadState.Complete) {
                                     scope.launch {
-                                        downloadDao.deleteItemsForChapter(chapter.id)
-                                        downloadDao.deleteJobsForChapter(chapter.id)
+                                        downloads.forgetChapter(chapter.id)
                                         Toast
                                             .makeText(
                                                 context,
@@ -732,7 +733,7 @@ fun VolumeDetailScreenV2(
                                 scope.launch {
                                     val request =
                                         DownloadRequestV2(
-                                            type = DownloadJobV2Entity.TYPE_CHAPTER,
+                                            type = DownloadJobType.Chapter,
                                             format = formatKeyForVolume(payload.formatId),
                                             seriesId = payload.seriesId,
                                             volumeId = volume.id,
@@ -928,8 +929,7 @@ fun VolumeDetailScreenV2(
                                     showDownloadChapterDialog = false
                                     val chapter = chapter ?: return@OutlinedButton
                                     scope.launch {
-                                        downloadDao.deleteItemsForChapter(chapter.id)
-                                        downloadDao.deleteJobsForChapter(chapter.id)
+                                        downloads.forgetChapter(chapter.id)
                                         Toast
                                             .makeText(
                                                 context,

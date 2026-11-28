@@ -1,7 +1,11 @@
 package com.iquintero.kavern.ui.download
 
-import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
-import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.DownloadItemStatus
+import com.iquintero.kavern.domain.model.DownloadItemType
+import com.iquintero.kavern.domain.model.DownloadJob
+import com.iquintero.kavern.domain.model.DownloadJobStatus
+import com.iquintero.kavern.domain.model.DownloadJobType
+import com.iquintero.kavern.domain.model.DownloadedItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -13,45 +17,38 @@ class DownloadGroupingTest {
         chapterId: Int?,
         bytes: Long?,
         updatedAt: Long,
-    ) = DownloadedItemV2Entity(
+    ) = DownloadedItem(
         id = id,
         jobId = 1,
-        type = DownloadedItemV2Entity.TYPE_PAGE,
+        type = DownloadItemType.Page,
+        status = DownloadItemStatus.Completed,
         seriesId = seriesId,
         volumeId = null,
         chapterId = chapterId,
         page = null,
-        url = null,
         localPath = null,
         bytes = bytes,
-        checksum = null,
-        status = DownloadedItemV2Entity.STATUS_COMPLETED,
-        createdAt = updatedAt,
         updatedAt = updatedAt,
         format = null,
-        error = null,
     )
 
     private fun job(
         id: Long,
-        status: String,
+        status: DownloadJobStatus,
         createdAt: Long = id,
         total: Int? = null,
         done: Int? = null,
-    ) = DownloadJobV2Entity(
+    ) = DownloadJob(
         id = id,
-        type = DownloadJobV2Entity.TYPE_CHAPTER,
+        type = DownloadJobType.Chapter,
+        status = status,
         format = null,
-        strategy = null,
         seriesId = 1,
         volumeId = null,
         chapterId = 1,
-        status = status,
         totalItems = total,
         completedItems = done,
-        priority = 0,
         createdAt = createdAt,
-        updatedAt = createdAt,
         error = null,
     )
 
@@ -122,21 +119,21 @@ class DownloadGroupingTest {
     fun activeDownloadsHideFinishedAndCanceledAndPutRunningFirst() {
         val jobs =
             listOf(
-                job(1, DownloadJobV2Entity.STATUS_FAILED),
-                job(2, DownloadJobV2Entity.STATUS_COMPLETED),
-                job(3, DownloadJobV2Entity.STATUS_PENDING),
-                job(4, DownloadJobV2Entity.STATUS_CANCELED),
-                job(5, DownloadJobV2Entity.STATUS_RUNNING),
-                job(6, DownloadJobV2Entity.STATUS_PAUSED),
+                job(1, DownloadJobStatus.Failed),
+                job(2, DownloadJobStatus.Completed),
+                job(3, DownloadJobStatus.Pending),
+                job(4, DownloadJobStatus.Canceled),
+                job(5, DownloadJobStatus.Running),
+                job(6, DownloadJobStatus.Paused),
             )
         assertEquals(listOf(5L, 3L, 6L, 1L), activeDownloads(jobs).map { it.id })
     }
 
     @Test
     fun percentIsUnknownUntilTheSizeIsKnownAndNeverExceeds100() {
-        assertNull(downloadPercent(job(1, DownloadJobV2Entity.STATUS_RUNNING)))
-        assertNull(downloadPercent(job(1, DownloadJobV2Entity.STATUS_RUNNING, total = 0)))
-        assertEquals(33, downloadPercent(job(1, DownloadJobV2Entity.STATUS_RUNNING, total = 6, done = 2)))
-        assertEquals(100, downloadPercent(job(1, DownloadJobV2Entity.STATUS_RUNNING, total = 6, done = 9)))
+        assertNull(downloadPercent(job(1, DownloadJobStatus.Running)))
+        assertNull(downloadPercent(job(1, DownloadJobStatus.Running, total = 0)))
+        assertEquals(33, downloadPercent(job(1, DownloadJobStatus.Running, total = 6, done = 2)))
+        assertEquals(100, downloadPercent(job(1, DownloadJobStatus.Running, total = 6, done = 9)))
     }
 }

@@ -5,11 +5,6 @@ import com.iquintero.kavern.core.di.AppContainer
 import com.iquintero.kavern.core.di.SessionContainer
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.storage.AppPreferences
-import com.iquintero.kavern.data.download.strategies.ChapterImageArchiveDownloadStrategyV2
-import com.iquintero.kavern.data.download.strategies.DownloadApiStrategyV2
-import com.iquintero.kavern.data.download.strategies.EpubDownloadStrategyV2
-import com.iquintero.kavern.data.download.strategies.PdfDownloadStrategyV2
-import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import kotlinx.coroutines.CancellationException

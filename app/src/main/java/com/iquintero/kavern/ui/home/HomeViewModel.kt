@@ -7,13 +7,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.ServerConnectivity
-import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.cache.LibraryV2CacheKeys
-import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
-import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.domain.model.DownloadState
+import com.iquintero.kavern.domain.model.DownloadedItem
 import com.iquintero.kavern.domain.model.Series
+import com.iquintero.kavern.domain.repository.DownloadsRepository
 import com.iquintero.kavern.domain.repository.SeriesRepository
 import com.iquintero.kavern.ui.common.resolveSeriesDownloadStates
 import kotlinx.coroutines.CancellationException
@@ -36,12 +35,12 @@ data class HomeUiState(
 class HomeViewModel(
     private val seriesRepository: SeriesRepository,
     private val cacheManager: CacheManager,
-    private val downloadDao: DownloadV2Dao,
+    private val downloads: DownloadsRepository,
     private val connectivity: ServerConnectivity,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state
-    private var downloadedItems: List<DownloadedItemV2Entity> = emptyList()
+    private var downloadedItems: List<DownloadedItem> = emptyList()
     private var loadJob: Job? = null
 
     init {
@@ -111,8 +110,8 @@ class HomeViewModel(
 
     private fun observeDownloadStates() {
         viewModelScope.launch {
-            downloadDao
-                .observeItemsByStatus(DownloadedItemV2Entity.STATUS_COMPLETED)
+            downloads
+                .completedItems()
                 .collectLatest { items ->
                     downloadedItems = items
                     updateDownloadStates()
@@ -133,12 +132,12 @@ class HomeViewModel(
         fun provideFactory(
             seriesRepository: SeriesRepository,
             cacheManager: CacheManager,
-            downloadDao: DownloadV2Dao,
+            downloads: DownloadsRepository,
             connectivity: ServerConnectivity,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
-                    HomeViewModel(seriesRepository, cacheManager, downloadDao, connectivity)
+                    HomeViewModel(seriesRepository, cacheManager, downloads, connectivity)
                 }
             }
     }

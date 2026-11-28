@@ -1,7 +1,6 @@
 package com.iquintero.kavern.ui.settings.screens
 
 import android.content.Intent
-import android.os.Environment
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -103,7 +102,7 @@ fun SettingsAdvancedScreen(
     var disableBrowseThumbnails by remember { mutableStateOf(false) }
     val session = LocalSession.current
     val collectionsRepo = remember(session) { session.kavita.collections }
-    val downloadV2Dao = remember(session) { session.database.downloadV2Dao() }
+    val downloads = remember(session) { session.downloadsRepository }
 
     LaunchedEffect(Unit) {
         cacheSizeBytes = cacheManager.getCacheSizeBytes()
@@ -931,8 +930,7 @@ fun SettingsAdvancedScreen(
                                         ClearTarget.Details -> cacheManager.clearDetails()
                                         ClearTarget.Thumbnails -> cacheManager.clearThumbnails()
                                         ClearTarget.DownloadedPages -> {
-                                            downloadV2Dao.clearAllItems()
-                                            downloadV2Dao.clearAllJobs()
+                                            downloads.forgetEverything()
                                             DownloadStorageManager(context, appPreferences).clearAll()
                                         }
                                     }

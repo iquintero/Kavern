@@ -1,7 +1,6 @@
 package com.iquintero.kavern.data.grimmory
 
 import com.iquintero.kavern.core.storage.GrimmoryAccount
-import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail

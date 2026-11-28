@@ -60,12 +60,12 @@ import coil.request.ImageRequest
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.util.formatBytes
-import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
+import com.iquintero.kavern.domain.model.DownloadJob
+import com.iquintero.kavern.domain.model.DownloadJobStatus
 import com.iquintero.kavern.ui.common.StrongProgressBar
 import com.iquintero.kavern.ui.common.seriesCoverUrl
 import com.iquintero.kavern.ui.theme.LocalEinkMode
 import com.iquintero.kavern.ui.theme.einkBorder
-import com.iquintero.kavern.ui.theme.einkOutline
 
 private val ListCoverWidth = 56.dp
 private val ListCoverHeight = 84.dp
@@ -210,7 +210,7 @@ fun BookRow(
 /** A download that is waiting, running, paused or failed, with the controls that make sense for that state. */
 @Composable
 fun ActiveDownloadCard(
-    job: DownloadJobV2Entity,
+    job: DownloadJob,
     title: String,
     subtitle: String?,
     config: KavitaConfig,
@@ -219,14 +219,14 @@ fun ActiveDownloadCard(
     onRetry: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val failed = job.status == DownloadJobV2Entity.STATUS_FAILED
-    val paused = job.status == DownloadJobV2Entity.STATUS_PAUSED
+    val failed = job.status == DownloadJobStatus.Failed
+    val paused = job.status == DownloadJobStatus.Paused
     val percent = downloadPercent(job)
     val statusText =
         when {
             failed -> stringResource(R.string.download_status_failed)
             paused -> stringResource(R.string.download_status_paused)
-            job.status == DownloadJobV2Entity.STATUS_PENDING -> stringResource(R.string.download_status_waiting)
+            job.status == DownloadJobStatus.Pending -> stringResource(R.string.download_status_waiting)
             percent != null -> stringResource(R.string.download_status_downloading, percent)
             else -> stringResource(R.string.download_status_starting)
         }
@@ -257,9 +257,9 @@ fun ActiveDownloadCard(
                     )
                 }
                 if (!failed) {
-                    if (percent != null && job.status != DownloadJobV2Entity.STATUS_PENDING) {
+                    if (percent != null && job.status != DownloadJobStatus.Pending) {
                         StrongProgressBar(progress = percent / 100f, height = 8.dp)
-                    } else if (job.status == DownloadJobV2Entity.STATUS_RUNNING) {
+                    } else if (job.status == DownloadJobStatus.Running) {
                         if (LocalEinkMode.current) {
                             StrongProgressBar(progress = 0f, height = 8.dp)
                         } else {

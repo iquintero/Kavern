@@ -83,7 +83,7 @@ fun HomeScreen(
 ) {
     val session = LocalSession.current
     val viewModel: HomeViewModel =
-        viewModel(factory = HomeViewModel.provideFactory(seriesRepository, cacheManager, session.database.downloadV2Dao(), session.connectivity))
+        viewModel(factory = HomeViewModel.provideFactory(seriesRepository, cacheManager, session.downloadsRepository, session.connectivity))
     val uiState by viewModel.state.collectAsState()
     val config by appPreferences.kavitaConfigFlow.collectAsState(
         initial = KavitaConfig.None,

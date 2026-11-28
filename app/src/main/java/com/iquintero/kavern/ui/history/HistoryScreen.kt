@@ -54,7 +54,6 @@ import coil.compose.SubcomposeAsyncImageContent
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaConfig
-import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.api.dto.ReadHistoryEventDto
 import com.iquintero.kavern.data.api.dto.ReadingHistorySessionDto
 import com.iquintero.kavern.data.repository.HistoryPage

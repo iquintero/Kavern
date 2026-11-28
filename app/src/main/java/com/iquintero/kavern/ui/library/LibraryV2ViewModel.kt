@@ -15,31 +15,22 @@ import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.core.util.userMessage
 import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.cache.LibraryV2CacheKeys
-import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
-import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
-import com.iquintero.kavern.data.repository.KavernDetailV2
 import com.iquintero.kavern.domain.model.Collection
-import com.iquintero.kavern.domain.model.DownloadState
-import com.iquintero.kavern.domain.model.Format
-import com.iquintero.kavern.domain.model.Library
+import com.iquintero.kavern.domain.model.DownloadedItem
 import com.iquintero.kavern.domain.model.Series
-import com.iquintero.kavern.domain.model.filter.KavitaSortField
 import com.iquintero.kavern.domain.repository.CollectionsRepository
+import com.iquintero.kavern.domain.repository.DownloadsRepository
 import com.iquintero.kavern.domain.repository.LibraryRepository
 import com.iquintero.kavern.domain.repository.PersonRepository
 import com.iquintero.kavern.domain.repository.ReadingListRepository
 import com.iquintero.kavern.domain.repository.SeriesRepository
 import com.iquintero.kavern.ui.common.resolveSeriesDownloadStates
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Suppress("LargeClass")
 class LibraryV2ViewModel(
@@ -50,12 +41,12 @@ class LibraryV2ViewModel(
     private val personRepository: PersonRepository,
     private val cacheManager: CacheManager,
     private val appPreferences: AppPreferences,
-    private val downloadDao: DownloadV2Dao,
+    private val downloads: DownloadsRepository,
     private val connectivity: ServerConnectivity,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryV2UiState())
     val state: StateFlow<LibraryV2UiState> = _state
-    private var lastDownloadedItems: List<DownloadedItemV2Entity> = emptyList()
+    private var lastDownloadedItems: List<DownloadedItem> = emptyList()
 
     init {
         loadLibraries()
@@ -504,8 +495,8 @@ class LibraryV2ViewModel(
 
     private fun observeDownloadStates() {
         viewModelScope.launch {
-            downloadDao
-                .observeItemsByStatus(DownloadedItemV2Entity.STATUS_COMPLETED)
+            downloads
+                .completedItems()
                 .collectLatest { items ->
                     lastDownloadedItems = items
                     updateDownloadStates(items)
@@ -513,7 +504,7 @@ class LibraryV2ViewModel(
         }
     }
 
-    private suspend fun updateDownloadStates(items: List<DownloadedItemV2Entity>) {
+    private suspend fun updateDownloadStates(items: List<DownloadedItem>) {
         val state = _state.value
         val shown = state.collectionSeries
         val states = resolveSeriesDownloadStates(shown, items, cacheManager)
@@ -529,7 +520,7 @@ class LibraryV2ViewModel(
             personRepository: PersonRepository,
             cacheManager: CacheManager,
             appPreferences: AppPreferences,
-            downloadDao: DownloadV2Dao,
+            downloads: DownloadsRepository,
             connectivity: ServerConnectivity,
         ): ViewModelProvider.Factory =
             viewModelFactory {
@@ -542,7 +533,7 @@ class LibraryV2ViewModel(
                         personRepository,
                         cacheManager,
                         appPreferences,
-                        downloadDao,
+                        downloads,
                         connectivity,
                     )
                 }
