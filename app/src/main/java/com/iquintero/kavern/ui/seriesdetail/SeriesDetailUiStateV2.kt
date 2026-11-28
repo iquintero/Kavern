@@ -13,6 +13,7 @@ import com.iquintero.kavern.data.api.dto.SeriesDetailDto
 import com.iquintero.kavern.data.api.dto.SeriesDetailPlusDto
 import com.iquintero.kavern.data.api.dto.SeriesDto
 import com.iquintero.kavern.data.api.dto.SeriesMetadataDto
+import com.iquintero.kavern.data.repository.KavernDetailV2
 
 data class SeriesDetailUiStateV2(
     val isLoading: Boolean = true,
@@ -23,22 +24,4 @@ data class SeriesDetailUiStateV2(
     val isLoadingCollections: Boolean = false,
     val collectionError: String? = null,
     val collectionsWithSeries: Set<Int> = emptySet(),
-)
-
-data class KavernDetailV2(
-    val series: SeriesDto?,
-    val metadata: SeriesMetadataDto?,
-    val wantToRead: Boolean?,
-    val readingLists: List<ReadingListDto>?,
-    val collections: List<AppUserCollectionDto>?,
-    val bookmarks: List<BookmarkDto>?,
-    val annotations: List<AnnotationDto>?,
-    val timeLeft: HourEstimateRangeDto?,
-    val hasProgress: Boolean?,
-    val continuePoint: ChapterDto?,
-    val seriesDetailPlus: SeriesDetailPlusDto?,
-    val related: RelatedSeriesDto?,
-    val detail: SeriesDetailDto?,
-    val rating: RatingDto?,
-    val readerProgress: ReaderProgressDto?,
 )

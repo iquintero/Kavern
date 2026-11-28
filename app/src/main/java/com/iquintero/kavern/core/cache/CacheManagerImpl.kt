@@ -36,13 +36,13 @@ import com.iquintero.kavern.data.local.db.entity.CachedSeriesDetailChunkEntity
 import com.iquintero.kavern.data.local.db.entity.CachedSeriesDetailV2Entity
 import com.iquintero.kavern.data.local.db.entity.CachedSeriesListRefEntity
 import com.iquintero.kavern.data.local.db.entity.CachedSeriesV2Entity
+import com.iquintero.kavern.data.repository.KavernDetailV2
 import com.iquintero.kavern.domain.model.Collection
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.Person
 import com.iquintero.kavern.domain.model.ReadState
 import com.iquintero.kavern.domain.model.ReadingList
 import com.iquintero.kavern.domain.model.Series
-import com.iquintero.kavern.ui.seriesdetail.KavernDetailV2
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory

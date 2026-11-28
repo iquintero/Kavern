@@ -1,10 +1,10 @@
 package com.iquintero.kavern.core.cache
 
+import com.iquintero.kavern.data.repository.KavernDetailV2
 import com.iquintero.kavern.domain.model.Collection
 import com.iquintero.kavern.domain.model.Person
 import com.iquintero.kavern.domain.model.ReadingList
 import com.iquintero.kavern.domain.model.Series
-import com.iquintero.kavern.ui.seriesdetail.KavernDetailV2
 
 /**
  * Cache interface for Library V2 lists and Series Detail V2 payloads.

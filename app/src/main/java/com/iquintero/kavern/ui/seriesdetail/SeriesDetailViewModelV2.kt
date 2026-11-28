@@ -8,7 +8,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
@@ -19,6 +18,9 @@ import com.iquintero.kavern.data.api.dto.SeriesDetailDto
 import com.iquintero.kavern.data.api.dto.SeriesDto
 import com.iquintero.kavern.data.mapper.toDomain
 import com.iquintero.kavern.data.mapper.toDto
+import com.iquintero.kavern.data.repository.ChangeResult
+import com.iquintero.kavern.data.repository.KavernDetailV2
+import com.iquintero.kavern.data.repository.SeriesDetailRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,12 +37,11 @@ class SeriesDetailViewModelV2(
     private val collectionsRepository: com.iquintero.kavern.domain.repository.CollectionsRepository,
     private val readerRepository: com.iquintero.kavern.domain.repository.ReaderRepository,
     private val cacheManager: CacheManager,
-    private val apis: KavitaApis,
+    private val details: SeriesDetailRepository,
     private val connectivity: ServerConnectivity,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SeriesDetailUiStateV2())
     val state: StateFlow<SeriesDetailUiStateV2> = _state
-    private var latestConfig: com.iquintero.kavern.core.storage.KavitaConfig? = null
 
     init {
         load()
@@ -74,76 +75,43 @@ class SeriesDetailViewModelV2(
         collection: com.iquintero.kavern.domain.model.Collection,
         add: Boolean,
     ) {
-        val cfg = latestConfig ?: return
         viewModelScope.launch {
             if (appPreferences.offlineModeFlow.first()) {
                 _state.update { it.copy(collectionError = "Offline mode") }
                 return@launch
             }
-            val api = apis.createAuthenticated(cfg)
-            val result =
-                runCatchingCancellable {
-                    if (add) {
-                        api.addSeriesToCollection(
-                            com.iquintero.kavern.data.api.dto.CollectionTagBulkAddDto(
-                                collectionTagId = collection.id,
-                                collectionTagTitle = collection.name,
-                                seriesIds = listOf(seriesId),
-                            ),
-                        )
-                    } else {
-                        api.updateSeriesForCollection(
-                            com.iquintero.kavern.data.api.dto.UpdateSeriesForTagDto(
-                                tag =
-                                    com.iquintero.kavern.data.api.dto.AppUserCollectionDto(
-                                        id = collection.id,
-                                        title = collection.name,
-                                        promoted = false,
-                                        coverImageLocked = false,
-                                    ),
-                                seriesIdsToRemove = listOf(seriesId),
-                            ),
-                        )
-                    }
+            runCatchingCancellable {
+                if (add) {
+                    details.addToCollection(seriesId, collection.id, collection.name)
+                } else {
+                    details.removeFromCollection(seriesId, collection.id, collection.name)
                 }
-            result
-                .onSuccess { resp ->
-                    if (resp.isSuccessful) {
+            }.onSuccess { result ->
+                when (result) {
+                    ChangeResult.Done -> {
                         refreshCollectionsForSeries()
                         runCatchingCancellable { collectionsRepository.getCollections() }
                             .onSuccess { list -> _state.update { it.copy(collections = list) } }
-                    } else {
-                        _state.update { it.copy(collectionError = "HTTP ${resp.code()} ${resp.message()}") }
                     }
-                }.onFailure { e ->
-                    _state.update { it.copy(collectionError = e.message ?: "Error updating collection.") }
+                    is ChangeResult.Rejected -> _state.update { it.copy(collectionError = "HTTP ${result.code} ${result.message}") }
                 }
+            }.onFailure { e ->
+                _state.update { it.copy(collectionError = e.message ?: "Error updating collection.") }
+            }
         }
     }
 
     fun createCollection(title: String) {
         if (title.isBlank()) return
-        val cfg = latestConfig ?: return
         viewModelScope.launch {
             if (appPreferences.offlineModeFlow.first()) {
                 _state.update { it.copy(collectionError = "Offline mode") }
                 return@launch
             }
-            val api = apis.createAuthenticated(cfg)
-            val response =
-                runCatchingCancellable {
-                    api.addSeriesToCollection(
-                        com.iquintero.kavern.data.api.dto.CollectionTagBulkAddDto(
-                            collectionTagId = 0,
-                            collectionTagTitle = title,
-                            seriesIds = listOf(seriesId),
-                        ),
-                    )
-                }
-            response
-                .onSuccess { resp ->
-                    if (!resp.isSuccessful) {
-                        _state.update { it.copy(collectionError = "HTTP ${resp.code()} ${resp.message()}") }
+            runCatchingCancellable { details.createCollection(seriesId, title) }
+                .onSuccess { result ->
+                    if (result is ChangeResult.Rejected) {
+                        _state.update { it.copy(collectionError = "HTTP ${result.code} ${result.message}") }
                         return@onSuccess
                     }
                     runCatchingCancellable { collectionsRepository.getCollections() }
@@ -156,28 +124,14 @@ class SeriesDetailViewModelV2(
     }
 
     private fun refreshCollectionsForSeries() {
-        val cfg = latestConfig ?: return
         viewModelScope.launch {
             if (appPreferences.offlineModeFlow.first()) {
                 _state.update { it.copy(collectionError = "Offline mode") }
                 return@launch
             }
-            val api = apis.createAuthenticated(cfg)
-            runCatchingCancellable {
-                api.getCollectionsForSeries(seriesId)
-            }.onSuccess { resp ->
-                if (resp.isSuccessful) {
-                    val ids =
-                        resp
-                            .body()
-                            .orEmpty()
-                            .map { it.id }
-                            .toSet()
-                    _state.update { it.copy(collectionsWithSeries = ids) }
-                }
-            }.onFailure { e ->
-                _state.update { it.copy(collectionError = e.message ?: "Failed to load collections.") }
-            }
+            runCatchingCancellable { details.collectionIdsOf(seriesId) }
+                .onSuccess { ids -> if (ids != null) _state.update { it.copy(collectionsWithSeries = ids) } }
+                .onFailure { e -> _state.update { it.copy(collectionError = e.message ?: "Failed to load collections.") } }
         }
     }
 
@@ -194,21 +148,8 @@ class SeriesDetailViewModelV2(
                 _state.update { it.copy(error = "Not configured") }
                 return@launch
             }
-            val api = apis.createAuthenticated(config)
             val want = current.wantToRead == true
-            val response =
-                if (want) {
-                    api.removeWantToRead(
-                        com.iquintero.kavern.data.api.dto
-                            .WantToReadDto(listOf(currentSeriesId)),
-                    )
-                } else {
-                    api.addWantToRead(
-                        com.iquintero.kavern.data.api.dto
-                            .WantToReadDto(listOf(currentSeriesId)),
-                    )
-                }
-            if (!response.isSuccessful) {
+            if (details.setWantToRead(currentSeriesId, want = !want) is ChangeResult.Rejected) {
                 _state.update { it.copy(error = "Failed to update want-to-read") }
                 return@launch
             }
@@ -240,14 +181,7 @@ class SeriesDetailViewModelV2(
                 _state.update { it.copy(error = "Not configured") }
                 return@launch
             }
-            val api = apis.createAuthenticated(config)
-            val response =
-                if (markRead) {
-                    api.markSeriesRead(MarkSeriesDto(currentSeriesId))
-                } else {
-                    api.markSeriesUnread(MarkSeriesDto(currentSeriesId))
-                }
-            if (!response.isSuccessful) {
+            if (details.markSeriesRead(currentSeriesId, markRead) is ChangeResult.Rejected) {
                 _state.update { it.copy(error = "Failed to update read state") }
                 return@launch
             }
@@ -350,94 +284,13 @@ class SeriesDetailViewModelV2(
                 }
             }
             val config = appPreferences.kavitaConfigFlow.first()
-            latestConfig = config
             if (!config.isConfigured) {
                 _state.update { it.copy(isLoading = false, error = "Not configured") }
                 return@launch
             }
 
             try {
-                val api = apis.createAuthenticated(config)
-                val errors = mutableListOf<String>()
-
-                // A failing request must not cancel its parent and reach the uncaught handler (the app crashed when the
-                // server was unreachable); with a supervisor scope the failure surfaces at await() and is caught below.
-                val detail =
-                    supervisorScope {
-                        val seriesDeferred = async { api.getSeriesById(seriesId) }
-                        val metadataDeferred = async { api.getSeriesMetadata(seriesId) }
-                        val wantDeferred = async { api.hasWantToRead(seriesId) }
-                        val readingListsDeferred = async { api.getReadingListsForSeries(seriesId) }
-                        val collectionsDeferred = async { api.getCollectionsForSeriesOwned(seriesId, ownedOnly = false) }
-                        val bookmarksDeferred = async { api.getSeriesBookmarks(seriesId) }
-                        val annotationsDeferred = async { api.getAnnotationsForSeries(seriesId) }
-                        val timeLeftDeferred = async { api.getSeriesTimeLeft(seriesId) }
-                        val hasProgressDeferred = async { api.getHasProgress(seriesId) }
-                        val continuePointDeferred = async { api.getContinuePoint(seriesId) }
-                        val seriesDetailDeferred = async { api.getSeriesDetail(seriesId) }
-                        val relatedDeferred = async { api.getAllRelated(seriesId) }
-                        val ratingDeferred = async { api.getOverallSeriesRating(seriesId) }
-                        val librariesDeferred = async { api.getLibrariesFilter() }
-
-                        val seriesResponse = seriesDeferred.await()
-                        val series = seriesResponse.extract("series", errors)
-                        val metadata = metadataDeferred.await().extract("metadata", errors)
-                        val wantToRead = wantDeferred.await().extract("wantToRead", errors)
-                        val readingLists = readingListsDeferred.await().extractList("readingLists", errors)
-                        val collections = collectionsDeferred.await().extractList("collections", errors)
-                        val bookmarks = bookmarksDeferred.await().extractList("bookmarks", errors)
-                        val annotations = annotationsDeferred.await().extractList("annotations", errors)
-                        val timeLeft = timeLeftDeferred.await().extract("timeLeft", errors)
-                        val hasProgress = hasProgressDeferred.await().extract("hasProgress", errors)
-                        val continuePoint = continuePointDeferred.await().extract("continuePoint", errors)
-                        val readerProgress =
-                            if (continuePoint != null) {
-                                api.getReaderProgress(continuePoint.id).extract("readerProgress", errors)
-                            } else {
-                                null
-                            }
-                        val seriesDetail = seriesDetailDeferred.await().extract("seriesDetail", errors)
-                        val related = relatedDeferred.await().extract("related", errors)
-                        val rating = ratingDeferred.await().extract("rating", errors)
-
-                        val libraries = librariesDeferred.await().extractList("libraries", errors)
-                        val libraryType =
-                            series?.libraryId?.let { id ->
-                                libraries?.firstOrNull { it.id == id }?.type
-                            }
-                        val seriesDetailPlus =
-                            if (libraryType != null) {
-                                // Kavita+ extras only: a response this app cannot read must not take the page down.
-                                try {
-                                    api.getSeriesDetailPlus(seriesId, libraryType).extract("seriesDetailPlus", errors)
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    LoggingManager.w("SeriesDetailV2", "Skipping series-detail-plus for series=$seriesId", e)
-                                    null
-                                }
-                            } else {
-                                null
-                            }
-
-                        KavernDetailV2(
-                            series = series,
-                            metadata = metadata,
-                            wantToRead = wantToRead,
-                            readingLists = readingLists,
-                            collections = collections,
-                            bookmarks = bookmarks,
-                            annotations = annotations,
-                            timeLeft = timeLeft,
-                            hasProgress = hasProgress,
-                            continuePoint = continuePoint,
-                            seriesDetailPlus = seriesDetailPlus,
-                            related = related,
-                            detail = seriesDetail,
-                            rating = rating,
-                            readerProgress = readerProgress,
-                        )
-                    }
+                val (detail, errors) = details.load(seriesId)
                 val mergedDetail = applyLocalProgress(detail, isOnline, localProgressSnapshot)
                 val membership =
                     mergedDetail.collections
@@ -538,28 +391,6 @@ class SeriesDetailViewModelV2(
         )
     }
 
-    private fun <T> Response<T>.extract(
-        label: String,
-        errors: MutableList<String>,
-    ): T? {
-        if (!isSuccessful) {
-            errors.add("$label: HTTP ${code()} ${message()}")
-            return null
-        }
-        return body()
-    }
-
-    private fun <T> Response<List<T>>.extractList(
-        label: String,
-        errors: MutableList<String>,
-    ): List<T>? {
-        if (!isSuccessful) {
-            errors.add("$label: HTTP ${code()} ${message()}")
-            return null
-        }
-        return body() ?: emptyList()
-    }
-
     companion object {
         fun provideFactory(
             seriesId: Int,
@@ -567,7 +398,7 @@ class SeriesDetailViewModelV2(
             collectionsRepository: com.iquintero.kavern.domain.repository.CollectionsRepository,
             readerRepository: com.iquintero.kavern.domain.repository.ReaderRepository,
             cacheManager: CacheManager,
-            apis: KavitaApis,
+            details: SeriesDetailRepository,
             connectivity: ServerConnectivity,
         ): ViewModelProvider.Factory =
             viewModelFactory {
@@ -578,7 +409,7 @@ class SeriesDetailViewModelV2(
                         collectionsRepository,
                         readerRepository,
                         cacheManager,
-                        apis,
+                        details,
                         connectivity,
                     )
                 }

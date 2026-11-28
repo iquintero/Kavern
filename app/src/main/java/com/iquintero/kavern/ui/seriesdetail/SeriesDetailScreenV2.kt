@@ -136,7 +136,7 @@ fun SeriesDetailScreenV2(
                     collectionsRepository,
                     readerRepository,
                     cacheManager,
-                    session.kavitaApis,
+                    session.kavita.seriesDetail,
                     session.connectivity,
                 ),
         )

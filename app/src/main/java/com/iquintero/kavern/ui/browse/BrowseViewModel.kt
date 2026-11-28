@@ -22,6 +22,7 @@ import com.iquintero.kavern.data.api.dto.NamedDto
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.repository.BrowseMetadataRepository
+import com.iquintero.kavern.data.repository.KavernDetailV2
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.model.filter.KavitaCombination
@@ -35,7 +36,6 @@ import com.iquintero.kavern.domain.usecase.SpecialFilter
 import com.iquintero.kavern.domain.usecase.buildQueries
 import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.DownloadStateResolver
-import com.iquintero.kavern.ui.seriesdetail.KavernDetailV2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
