@@ -7,6 +7,7 @@ import java.net.InetSocketAddress
 internal data class Seen(
     val method: String,
     val path: String,
+    val query: String? = null,
     val headers: Map<String, String>,
     val body: String,
 )
@@ -26,6 +27,7 @@ internal class LocalHttpServer(
                 Seen(
                     method = exchange.requestMethod,
                     path = exchange.requestURI.path,
+                    query = exchange.requestURI.rawQuery,
                     headers = exchange.requestHeaders.entries.associate { it.key.lowercase() to it.value.joinToString() },
                     body = exchange.requestBody.readBytes().decodeToString(),
                 )
