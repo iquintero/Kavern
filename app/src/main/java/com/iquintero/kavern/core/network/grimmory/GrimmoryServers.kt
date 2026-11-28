@@ -20,7 +20,7 @@ internal class GrimmoryServer(
     val account: GrimmoryAccount,
     store: java.io.File? = null,
 ) {
-    val catalog = GrimmoryCatalog(client, store)
+    val catalog = GrimmoryCatalog(client, store, online = { GrimmoryServers.online() })
     val epubs = GrimmoryEpubs(client)
     val reading by lazy { GrimmoryReading(this) }
     val sessions by lazy { GrimmorySessions(client, catalog) }
@@ -32,7 +32,12 @@ internal class GrimmoryServer(
  */
 internal object GrimmoryServers {
     private const val TIMEOUT_SECONDS = 30L
-    private const val CONNECT_TIMEOUT_SECONDS = 8L
+
+    /**
+     * A connect that gets no answer is given up after this long. A name can have several addresses and each is tried in turn,
+     * so they must all fit in [TIMEOUT_SECONDS]: otherwise the call times out first and is not taken for a lost connection.
+     */
+    private const val CONNECT_TIMEOUT_SECONDS = 5L
 
     /** What every call to the server shows about whether it can be reached, so the icon and the lists agree with the calls. */
     private val ReportReachability =
@@ -70,6 +75,10 @@ internal object GrimmoryServers {
     ): GrimmoryTokenStore = tokenStores?.invoke(serverUrl, username, dropPassword) ?: MemoryTokenStore()
 
     private val servers = ConcurrentHashMap<Key, GrimmoryServer>()
+
+    /** Whether the device may use the network at all. Set when the app starts, from what the app knows of the connection. */
+    @Volatile
+    var online: () -> Boolean = { true }
 
     /** A folder the app can keep what it has learned of the servers in. Set when the app starts. */
     @Volatile

@@ -1,3 +1,13 @@
+## Unreleased
+
+### Changed
+
+- **Grimmory History** is rebuilt. It shows a year of reading as an activity grid, or one month as a calendar, with arrows to move between periods; tap a day to see only that day. Each book read on a day is one row headed by the time and pages read, with the stretch of the book it covered, your pace, and the single sessions a tap away. Pages are estimates from the share of the book read and its page count, and the row shows percentages when the server has no page count. A session the server holds twice is listed once.
+
+### Fixed
+
+- **Grimmory Home no longer waits for the server when it cannot be reached.** The books kept from the last visit are shown at once and refreshed when the server answers, instead of waiting out the 30 second timeout first. Being offline, or a server already known to be out of reach, skips the wait altogether, and a slow failure no longer makes the next screen wait all over again.
+
 ## v0.2.0
 
 Kavern now works with Grimmory as well as Kavita. The two are kept apart: a Kavita server keeps every screen and feature it had, and a Grimmory server gets its own screens built around books.

@@ -1,8 +1,15 @@
 package com.iquintero.kavern.core.network.grimmory
 
 import com.iquintero.kavern.core.network.ServerReachability
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
+import kotlin.concurrent.withLock
 
 /** One Grimmory book, as the app lists it. */
 internal data class GrimmoryBook(
@@ -64,29 +71,64 @@ internal data class GrimmoryBook(
 /**
  * The library as the app sees it. Books are loaded once and kept for a short while, since every list on the home page
  * is drawn from the same few hundred of them.
+ *
+ * The copy kept from the last time the server answered is what the app starts from when the server is out of reach, and it is
+ * used at once: nothing waits for a connection that is known not to be there. While it is not yet known whether the server
+ * answers, [booksQuickly] shows the kept copy straight away and asks the server in the background.
  */
 internal class GrimmoryCatalog(
     private val client: GrimmoryClient,
     /** Where the last answer is kept, so that the books can still be listed without the server. */
     private val store: File? = null,
+    /** Whether the device may use the network at all: false when it has none, or the user chose to stay offline. */
+    private val online: () -> Boolean = { true },
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** Runs the background refresh; replaced in tests so that they decide when it happens. */
+    private val background: (Runnable) -> Unit = { work -> thread(isDaemon = true, name = "grimmory-refresh") { work.run() } },
 ) {
+    /** Guards what is held. It is never kept while the server is being asked, so that nothing else waits on a slow connection. */
+    private val state = Any()
+
+    /** Only one load of the library at a time; whoever waits for it finds the books loaded. */
+    private val loading = ReentrantLock()
     private var cached: List<GrimmoryBook> = emptyList()
     private var loadedAt = 0L
+    private val refreshing = AtomicBoolean(false)
+    private val versionState = MutableStateFlow(0)
+
+    /** Changes when the books held change, e.g. when the server answers after the kept copy was shown first. */
+    val version: StateFlow<Int> = versionState
 
     /** True while the books shown are the ones kept from the last time the server answered. */
     @Volatile
     var fromStore: Boolean = false
         private set
 
-    @Synchronized
+    /** The books, asking the server unless it is known to be out of reach and there is a kept copy to use instead. */
     fun books(): List<GrimmoryBook> {
-        val now = System.currentTimeMillis()
-        if (cached.isEmpty() || now - loadedAt > refreshAfter()) {
-            cached = loadAll()
-            loadedAt = now
+        fresh()?.let { return it }
+        return loading.withLock {
+            fresh() ?: if (serverUsable()) loadAll() else (kept()?.let { adopt(it, fromStore = true) } ?: loadAll())
         }
-        return cached
     }
+
+    /**
+     * The books for a screen that should not wait: when it is not yet known that the server answers, the kept copy is
+     * returned at once and the server is asked in the background; [version] changes when its answer is in.
+     */
+    fun booksQuickly(): List<GrimmoryBook> {
+        fresh()?.let { return it }
+        if (serverUsable() && ServerReachability.verified.value) return books()
+        val kept = kept() ?: return books()
+        if (!serverUsable()) return adopt(kept, fromStore = true)
+        adopt(kept, fromStore = false, stale = true)
+        refreshInBackground()
+        return kept
+    }
+
+    private fun serverUsable(): Boolean = online() && !ServerReachability.isUnreachable()
+
+    private fun fresh(): List<GrimmoryBook>? = synchronized(state) { cached.takeIf { it.isNotEmpty() && clock() - loadedAt <= refreshAfter() } }
 
     /**
      * How long the books last. The kept copy is tried again soon, but not while the server is known to be out of reach,
@@ -95,18 +137,58 @@ internal class GrimmoryCatalog(
     private fun refreshAfter(): Long =
         when {
             !fromStore -> CACHE_MS
-            ServerReachability.isUnreachable() -> CACHE_MS
+            !serverUsable() -> CACHE_MS
             else -> RETRY_MS
         }
 
-    @Synchronized
+    /** What is held, or else what was kept from before. */
+    private fun kept(): List<GrimmoryBook>? = synchronized(state) { cached.takeIf { it.isNotEmpty() } } ?: readStore()
+
+    /**
+     * Makes [books] the ones held. Changes [version] only when that is a change, so that a screen reacting to it does not
+     * start a round of loading that ends in the same place.
+     */
+    private fun adopt(
+        books: List<GrimmoryBook>,
+        fromStore: Boolean,
+        stale: Boolean = false,
+    ): List<GrimmoryBook> {
+        val changed =
+            synchronized(state) {
+                val changed = books !== cached || fromStore != this.fromStore
+                cached = books
+                // The time is when the answer was in, not when the question was asked: a slow answer is not already old.
+                loadedAt = if (stale) 0L else clock()
+                this.fromStore = fromStore
+                changed
+            }
+        if (changed) versionState.update { it + 1 }
+        return books
+    }
+
+    private fun refreshInBackground() {
+        if (!refreshing.compareAndSet(false, true)) return
+        background {
+            try {
+                loading.withLock { if (fresh() == null) loadAll() }
+            } catch (_: IOException) {
+                // The kept copy stays; the answer that did not come is not the screen's to hear about.
+            } catch (_: GrimmoryHttpException) {
+            } finally {
+                refreshing.set(false)
+            }
+        }
+    }
+
     fun forget() {
-        cached = emptyList()
+        synchronized(state) {
+            cached = emptyList()
+            loadedAt = 0L
+        }
     }
 
     /** A book from what is already held, in memory or kept from before, without asking the server, which may be out of reach. */
-    @Synchronized
-    fun heldBook(id: Int): GrimmoryBook? = cached.firstOrNull { it.id == id } ?: readStore()?.firstOrNull { it.id == id }
+    fun heldBook(id: Int): GrimmoryBook? = synchronized(state) { cached.firstOrNull { it.id == id } } ?: readStore()?.firstOrNull { it.id == id }
 
     fun book(id: Int): GrimmoryBook? = books().firstOrNull { it.id == id } ?: GrimmoryBook.from(client.getObject("api/v1/app/books/$id"))
 
@@ -131,16 +213,13 @@ internal class GrimmoryCatalog(
                 if (body["hasNext"] != true || page >= MAX_PAGES) break
                 page++
             }
-            fromStore = false
             runCatching { store?.also { it.parentFile?.mkdirs() }?.writeText(GrimmoryJson.write(raw)) }
-            raw.mapNotNull { GrimmoryBook.from(it) }
+            adopt(raw.mapNotNull { GrimmoryBook.from(it) }, fromStore = false)
         } catch (e: GrimmoryHttpException) {
             // A server that answers with an error is not one the app is offline from: only a lost connection falls back.
             throw e
         } catch (e: IOException) {
-            val kept = readStore() ?: throw e
-            fromStore = true
-            kept
+            adopt(kept() ?: throw e, fromStore = true)
         }
 
     @Suppress("UNCHECKED_CAST")

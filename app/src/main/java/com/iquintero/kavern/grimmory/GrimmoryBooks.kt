@@ -10,6 +10,7 @@ import com.iquintero.kavern.core.network.grimmory.str
 import com.iquintero.kavern.core.network.grimmory.strings
 import com.iquintero.kavern.core.storage.AppConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 /** A library on the server. */
@@ -41,7 +42,11 @@ internal class GrimmoryBooks(
     /** True while the lists come from what was kept the last time the server answered, because it cannot be reached. */
     val isOffline: Boolean get() = server.catalog.fromStore || ServerReachability.isUnreachable()
 
-    suspend fun all(): List<GrimmoryBook> = io { server.catalog.books() }
+    /** Changes when the books held change, e.g. once the server has answered after the kept copy was shown first. */
+    val version: StateFlow<Int> get() = server.catalog.version
+
+    /** All the books; the kept copy is returned at once while it is not known that the server answers. */
+    suspend fun all(): List<GrimmoryBook> = io { server.catalog.booksQuickly() }
 
     /** The books that were started and not finished, the most recently read first. */
     suspend fun inProgress(): List<GrimmoryBook> = all().filter { it.inProgress }.sortedByDescending { it.lastReadTime }

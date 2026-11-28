@@ -81,6 +81,7 @@ object StartupManager {
         runCatchingCancellable { kotlinx.coroutines.runBlocking { preferences.migrateSensitiveIfNeeded() } }
         AppNotificationManager.init(appContext)
         val networkMonitor = NetworkMonitor.getInstance(appContext, preferences)
+        com.iquintero.kavern.core.network.grimmory.GrimmoryServers.online = { networkMonitor.isOnline() }
         val isDebuggable = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         LoggingManager.setErrorsEnabled(true)
         // Log uncaught exceptions to file/logcat for post-mortem debugging.

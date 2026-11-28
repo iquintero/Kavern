@@ -52,6 +52,7 @@ import com.iquintero.kavern.R
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.network.grimmory.GrimmoryBook
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
+import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.grimmory.GrimmoryBooks
 import com.iquintero.kavern.grimmory.GrimmoryDownloads
 import com.iquintero.kavern.ui.common.DownloadState
@@ -103,22 +104,45 @@ internal class GrimmoryHomeViewModel(
     /** Looks again when the screen comes back, without forcing the server to be asked if the library was loaded just now. */
     fun refreshQuietly() = load()
 
+    private var loading = false
+    private var loadAgain = false
+
+    /**
+     * Loads the lists. A request made while one is running is not started alongside it, which would only ask the same thing
+     * twice: the running one goes round once more when it is done.
+     */
     private fun load() {
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, loadFailed = false) }
-            runCatching {
-                val started = books.inProgress()
-                val shown = started.map { it.id }.toSet()
-                GrimmoryHomeState(
-                    isLoading = false,
-                    offline = books.isOffline,
-                    resume = started.firstOrNull(),
-                    inProgress = started.drop(1),
-                    recent = books.recentlyAdded().filter { it.id !in shown },
-                )
-            }.onSuccess { done -> _state.value = done }
-                .onFailure { _state.update { it.copy(isLoading = false, loadFailed = true) } }
+        if (loading) {
+            loadAgain = true
+            return
         }
+        loading = true
+        viewModelScope.launch {
+            try {
+                do {
+                    loadAgain = false
+                    loadOnce()
+                } while (loadAgain)
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    private suspend fun loadOnce() {
+        _state.update { it.copy(isLoading = it.isEmpty, loadFailed = false) }
+        runCatchingCancellable {
+            val started = books.inProgress()
+            val shown = started.map { it.id }.toSet()
+            GrimmoryHomeState(
+                isLoading = false,
+                offline = books.isOffline,
+                resume = started.firstOrNull(),
+                inProgress = started.drop(1),
+                recent = books.recentlyAdded().filter { it.id !in shown },
+            )
+        }.onSuccess { done -> _state.value = done }
+            .onFailure { _state.update { it.copy(isLoading = false, loadFailed = it.isEmpty) } }
     }
 
     companion object {
@@ -144,6 +168,9 @@ internal fun GrimmoryHomeScreen(
     // The lists are the server's or the kept copy; when the verdict on the server changes, ask again.
     val unreachable by ServerReachability.unreachable.collectAsState()
     LaunchedEffect(unreachable) { viewModel.refreshQuietly() }
+    // The kept copy is shown first while the server is asked; when its answer is in, the lists are drawn again.
+    val libraryVersion by books.version.collectAsState()
+    LaunchedEffect(libraryVersion) { viewModel.refreshQuietly() }
     // After signing in again, whatever could not be loaded is asked for again.
     val signInNeeded by GrimmoryServers.signInRequired.collectAsState()
     LaunchedEffect(signInNeeded) { viewModel.refreshQuietly() }
