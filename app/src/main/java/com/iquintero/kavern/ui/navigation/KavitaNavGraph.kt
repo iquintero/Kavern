@@ -77,12 +77,12 @@ import coil.disk.DiskCache
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.ServerReachability
-import com.iquintero.kavern.core.network.forKavita
+import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
 import com.iquintero.kavern.core.startup.StartupManager
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.AppTheme
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.repository.ComicPageFallback
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.CollectionsRepository
@@ -115,7 +115,7 @@ import java.util.concurrent.TimeUnit
 internal fun NavGraphBuilder.kavitaGraph(
     navController: NavHostController,
     appPreferences: AppPreferences,
-    config: AppConfig,
+    config: KavitaConfig,
     libraryRepository: LibraryRepository,
     authRepository: AuthRepository,
     seriesRepository: SeriesRepository,

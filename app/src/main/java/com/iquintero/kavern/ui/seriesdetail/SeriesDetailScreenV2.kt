@@ -81,8 +81,8 @@ import com.iquintero.kavern.core.downloadv2.strategies.DownloadApiStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.EpubDownloadStrategyV2
 import com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2
 import com.iquintero.kavern.core.network.NetworkUtils
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.util.formatBytes
 import com.iquintero.kavern.data.api.dto.MarkVolumeReadDto
 import com.iquintero.kavern.data.local.db.KavernDatabase
@@ -160,8 +160,8 @@ fun SeriesDetailScreenV2(
             onConsumeRefreshSignal()
         }
     }
-    val config by appPreferences.configFlow.collectAsState(
-        initial = AppConfig(serverUrl = "", apiKey = "", imageApiKey = "", userId = 0),
+    val config by appPreferences.kavitaConfigFlow.collectAsState(
+        initial = KavitaConfig.None,
     )
     val offlineMode by appPreferences.offlineModeFlow.collectAsState(initial = false)
     val haptics = LocalHapticFeedback.current
@@ -1862,7 +1862,7 @@ private fun isItemPathPresent(path: String?): Boolean {
 private fun RelatedCollectionsSection(
     related: com.iquintero.kavern.data.api.dto.RelatedSeriesDto?,
     collections: List<com.iquintero.kavern.data.api.dto.AppUserCollectionDto>,
-    config: AppConfig,
+    config: KavitaConfig,
     onOpenSeries: (Int) -> Unit,
     onOpenCollection: ((Int, String) -> Unit)? = null,
 ) {
@@ -1966,7 +1966,7 @@ private fun RelatedCollectionsSection(
 }
 
 private fun webUrl(
-    config: AppConfig,
+    config: KavitaConfig,
     libraryId: Int?,
     seriesId: Int,
 ): String? {
@@ -2030,7 +2030,7 @@ private fun flattenTree(
 @Composable
 private fun VolumeGridRow(
     volumes: List<com.iquintero.kavern.data.api.dto.VolumeDto>,
-    config: AppConfig,
+    config: KavitaConfig,
     seriesCoverUrl: String?,
     downloadStates: Map<Int, DownloadState>,
     onOpenVolume: (com.iquintero.kavern.data.api.dto.VolumeDto) -> Unit,
@@ -2160,7 +2160,7 @@ private fun VolumeGridRow(
 @Composable
 private fun SpecialsGridRow(
     specials: List<com.iquintero.kavern.data.api.dto.ChapterDto>,
-    config: AppConfig,
+    config: KavitaConfig,
     seriesCoverUrl: String?,
     downloadStates: Map<Int, DownloadState>,
     onSelectSpecial: (com.iquintero.kavern.data.api.dto.ChapterDto, Int) -> Unit,

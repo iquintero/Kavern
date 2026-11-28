@@ -8,8 +8,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.ReaderRepository
 import com.iquintero.kavern.grimmory.GrimmoryBooks
@@ -36,7 +36,7 @@ private const val EPUB_FORMAT = 3
 internal fun NavGraphBuilder.grimmoryGraph(
     navController: NavHostController,
     appPreferences: AppPreferences,
-    config: AppConfig,
+    config: GrimmoryConfig,
     authRepository: AuthRepository,
     readerRepository: ReaderRepository,
     cacheManager: CacheManager,
@@ -121,7 +121,6 @@ internal fun NavGraphBuilder.grimmoryGraph(
             seriesId = bookId,
             volumeId = bookId,
             serverUrl = config.serverUrl,
-            apiKey = config.apiKey,
             formatId = EPUB_FORMAT,
             onBack = { _, _, _, _ -> navController.popBackStack() },
             onNavigateToChapter = { target, targetPart, _, _ ->

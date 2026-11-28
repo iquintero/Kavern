@@ -193,7 +193,7 @@ class ReaderRepositoryImpl(
         if (!isOnlineAllowed()) {
             throw PageNotDownloadedException("Page not downloaded for offline reading")
         }
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) {
             throw IOException("Server or API key not configured")
         }
@@ -326,7 +326,7 @@ class ReaderRepositoryImpl(
         }.getOrNull()
 
     override suspend fun getPdfFile(chapterId: Int): File? {
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         val existing =
             downloadV2Dao
                 ?.getDownloadedFileForChapter(chapterId)
@@ -744,7 +744,7 @@ class ReaderRepositoryImpl(
         }
 
     private suspend fun apiOrThrow(): KavitaApi {
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         check(config.isConfigured) { "Not authenticated" }
         if (!isOnlineAllowed()) throw IOException("Offline")
 

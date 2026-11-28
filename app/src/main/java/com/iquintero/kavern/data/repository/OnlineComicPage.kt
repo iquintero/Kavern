@@ -10,7 +10,7 @@ import coil.request.ErrorResult
 import coil.request.ImageResult
 import com.iquintero.kavern.core.network.KavitaApiFactory
 import com.iquintero.kavern.core.network.isSameOrigin
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -30,12 +30,12 @@ private const val MAX_ARCHIVE_BYTES = 256 * MEBIBYTE
 private const val MAX_PAGE_BYTES = 32 * MEBIBYTE
 private const val ARCHIVE_CACHE_BYTES = 512 * MEBIBYTE
 
-private fun AppConfig.comicImageEndpoint(): HttpUrl? =
+private fun KavitaConfig.comicImageEndpoint(): HttpUrl? =
     serverUrl.toHttpUrlOrNull()?.let { base ->
         base.newBuilder().encodedPath(base.encodedPath.trimEnd('/') + "/api/reader/image").build()
     }
 
-internal fun AppConfig.comicPageUrl(
+internal fun KavitaConfig.comicPageUrl(
     chapterId: Int,
     page: Int,
 ): String =
@@ -50,7 +50,7 @@ internal fun AppConfig.comicPageUrl(
 @OptIn(ExperimentalCoilApi::class)
 internal class ComicPageFallback(
     context: Context,
-    private val config: AppConfig,
+    private val config: KavitaConfig,
     private val canUseNetwork: () -> Boolean,
 ) : Interceptor {
     private val cacheDirectory = context.cacheDir

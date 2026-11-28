@@ -15,7 +15,7 @@ class LibraryRepositoryImpl(
     private val appPreferences: AppPreferences,
 ) : LibraryRepository {
     override suspend fun getLibraries(): List<Library> {
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
 
         if (!config.isConfigured) {
             return emptyList()
@@ -39,7 +39,7 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun hasLibraryAccess(libraryId: Int): Boolean {
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
 
         if (!config.isConfigured) {
             return false

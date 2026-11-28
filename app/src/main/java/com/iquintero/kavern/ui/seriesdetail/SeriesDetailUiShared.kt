@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.mapper.TocItem
 import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.LoadingIndicator
@@ -132,7 +132,7 @@ internal fun SectionChip(
 @Composable
 internal fun ChapterListV2(
     chapters: List<com.iquintero.kavern.data.api.dto.ChapterDto>,
-    config: AppConfig,
+    config: KavitaConfig,
     downloadStates: Map<Int, DownloadState> = emptyMap(),
     onChapterClick: (com.iquintero.kavern.data.api.dto.ChapterDto, Int) -> Unit = { _, _ -> },
     onChapterLongPress: (com.iquintero.kavern.data.api.dto.ChapterDto, Int) -> Unit = { _, _ -> },

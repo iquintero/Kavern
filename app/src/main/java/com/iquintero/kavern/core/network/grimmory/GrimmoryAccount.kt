@@ -1,6 +1,5 @@
 package com.iquintero.kavern.core.network.grimmory
 
-import com.iquintero.kavern.core.storage.AppConfig
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -33,11 +32,6 @@ internal data class GrimmoryAccount(
         }
     }
 }
-
-internal val AppConfig.grimmory: GrimmoryAccount? get() = GrimmoryAccount.decode(apiKey)
-
-/** True when the server saved in this config is a Grimmory one. */
-val AppConfig.isGrimmory: Boolean get() = grimmory != null
 
 /** What is saved for a signed-in Grimmory account: the name only. */
 fun grimmorySecret(username: String): String = GrimmoryAccount(username).encode()

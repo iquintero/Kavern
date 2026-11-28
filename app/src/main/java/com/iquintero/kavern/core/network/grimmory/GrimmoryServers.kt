@@ -3,7 +3,7 @@ package com.iquintero.kavern.core.network.grimmory
 import com.iquintero.kavern.core.network.NetworkLoggingInterceptor
 import com.iquintero.kavern.core.network.ServerReachability
 import com.iquintero.kavern.core.network.forServerCa
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.GrimmoryConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.Call
@@ -98,9 +98,9 @@ internal object GrimmoryServers {
             .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
 
-    /** The server [config] points to, which must be a Grimmory one. */
-    fun serverFor(config: AppConfig): GrimmoryServer {
-        val account = requireNotNull(config.grimmory) { "Not a Grimmory server" }
+    /** The Grimmory server [config] points to, shared by everything in the app that talks to it. */
+    fun serverFor(config: GrimmoryConfig): GrimmoryServer {
+        val account = config.account
         return servers.getOrPut(Key(config.serverUrl.trimEnd('/'), account.username, config.caCertificate)) {
             // Grimmory is called with its own client, so nothing the app adds for Kavita (the API key header)
             // is ever sent to it.
@@ -133,7 +133,7 @@ internal object GrimmoryServers {
 
     fun callsFor(
         app: OkHttpClient,
-        config: AppConfig,
+        config: GrimmoryConfig,
     ): Call.Factory {
         val translating = app.newBuilder().addInterceptor(GrimmoryInterceptor(serverFor(config))).build()
         return Call.Factory { translating.newCall(it) }
@@ -144,10 +144,10 @@ internal object GrimmoryServers {
      * tokens that come of it. What is held for the account is then started afresh, so that it uses them.
      */
     fun signIn(
-        config: AppConfig,
-        username: String,
+        config: GrimmoryConfig,
         password: String,
     ) {
+        val username = config.username
         val plain =
             OkHttpClient
                 .Builder()
@@ -162,7 +162,7 @@ internal object GrimmoryServers {
     }
 
     /** Checks that what is saved still signs in, without a password: the tokens may have to be renewed to find out. */
-    fun checkSignedIn(config: AppConfig) {
+    fun checkSignedIn(config: GrimmoryConfig) {
         val server = serverFor(config)
         if (server.client.signInRequired) throw GrimmoryHttpException(HTTP_UNAUTHORIZED)
         server.client.open("api/v1/app/users/me").close()

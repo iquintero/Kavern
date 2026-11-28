@@ -2,7 +2,7 @@ package com.iquintero.kavern.ui.download
 
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,7 +44,7 @@ class DownloadQueueViewModelTest {
     private val cache: CacheManager =
         Proxy.newProxyInstance(javaClass.classLoader, arrayOf(CacheManager::class.java)) { _, _, _ -> null } as CacheManager
 
-    private val config = AppConfig(serverUrl = "http://server", apiKey = "key", imageApiKey = "image", userId = 1)
+    private val config = KavitaConfig(serverUrl = "http://server", apiKey = "key", imageApiKey = "image", userId = 1)
 
     private fun viewModel(deleteDownload: suspend (Long) -> Boolean) =
         DownloadQueueViewModel(

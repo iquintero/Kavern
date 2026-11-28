@@ -8,7 +8,7 @@ import com.iquintero.kavern.core.network.grimmory.GrimmorySession
 import com.iquintero.kavern.core.network.grimmory.num
 import com.iquintero.kavern.core.network.grimmory.str
 import com.iquintero.kavern.core.network.grimmory.strings
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.GrimmoryConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -109,6 +109,6 @@ internal class GrimmoryBooks(
         private const val RECENT = 20
         private const val YEAR_LENGTH = 4
 
-        fun of(config: AppConfig): GrimmoryBooks = GrimmoryBooks(GrimmoryServers.serverFor(config), config.serverUrl)
+        fun of(config: GrimmoryConfig): GrimmoryBooks = GrimmoryBooks(GrimmoryServers.serverFor(config), config.serverUrl)
     }
 }

@@ -9,7 +9,7 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.isSameOrigin
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.ServerConfig
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.Jsoup
@@ -33,7 +33,7 @@ internal const val READER_FONT_URL = "$READER_ORIGIN$FONT_PATH"
 internal class EpubWebContent(
     context: Context,
     html: String,
-    config: AppConfig?,
+    config: ServerConfig?,
     fromOffline: Boolean,
     offlineAssetPaths: Set<String>,
 ) {

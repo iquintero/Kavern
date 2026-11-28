@@ -1,8 +1,9 @@
 package com.iquintero.kavern.core.network
 
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
-import com.iquintero.kavern.core.network.grimmory.grimmory
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.GrimmoryConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.core.storage.ServerConfig
 import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -38,13 +39,15 @@ private fun readCaCertificate(bytes: ByteArray): X509Certificate {
 
 internal fun HttpUrl.isSameOrigin(other: HttpUrl): Boolean = scheme == other.scheme && host == other.host && port == other.port
 
-internal fun OkHttpClient.forKavita(config: AppConfig): Call.Factory {
-    config.grimmory?.let { return GrimmoryServers.callsFor(this, config) }
-    return forServerCa(config)
-}
+/** Calls to the server [config] points to: a Kavita server as it is, a Grimmory server through its sign-in. */
+internal fun OkHttpClient.forServer(config: ServerConfig): Call.Factory =
+    when (config) {
+        is GrimmoryConfig -> GrimmoryServers.callsFor(this, config)
+        is KavitaConfig -> forServerCa(config)
+    }
 
 /** Calls to the configured server, trusting its own certificate authority when one was chosen. */
-internal fun OkHttpClient.forServerCa(config: AppConfig): Call.Factory {
+internal fun OkHttpClient.forServerCa(config: ServerConfig): Call.Factory {
     val encodedCa = config.caCertificate ?: return this
     val origin = requireNotNull(config.serverUrl.toHttpUrlOrNull())
     require(origin.isHttps)

@@ -34,8 +34,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.api.dto.DateTimePagesReadOnADayCountDto
 import com.iquintero.kavern.data.api.dto.Int32StatCountDto
@@ -50,8 +50,8 @@ fun SettingsStatsScreen(
     appPreferences: AppPreferences,
     onBack: () -> Unit,
 ) {
-    val config by appPreferences.configFlow.collectAsState(
-        initial = AppConfig(serverUrl = "", apiKey = "", imageApiKey = "", userId = 0),
+    val config by appPreferences.kavitaConfigFlow.collectAsState(
+        initial = KavitaConfig.None,
     )
     val isLoading = remember { mutableStateOf(true) }
     val error = remember { mutableStateOf<String?>(null) }

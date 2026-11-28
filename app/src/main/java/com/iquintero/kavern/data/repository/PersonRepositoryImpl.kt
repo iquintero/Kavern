@@ -21,7 +21,7 @@ class PersonRepositoryImpl(
         pageNumber: Int,
         pageSize: Int,
     ): List<Person> {
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return emptyList()
 
         if (!NetworkUtils.isOnline(context)) throw IOException("Offline")

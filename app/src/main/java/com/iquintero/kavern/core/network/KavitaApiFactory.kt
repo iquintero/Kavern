@@ -1,6 +1,6 @@
 package com.iquintero.kavern.core.network
 
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.KavitaApi
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -54,7 +54,7 @@ object KavitaApiFactory {
         }
 
     private data class ClientKey(
-        val config: AppConfig,
+        val config: KavitaConfig,
         val followRedirects: Boolean,
     )
 
@@ -74,7 +74,7 @@ object KavitaApiFactory {
      * requests reuse their connections instead of connecting again each time.
      */
     fun createAuthenticated(
-        config: AppConfig,
+        config: KavitaConfig,
         followRedirects: Boolean = true,
     ): KavitaApi =
         synchronized(clients) {
@@ -82,7 +82,7 @@ object KavitaApiFactory {
         }
 
     private fun build(
-        config: AppConfig,
+        config: KavitaConfig,
         followRedirects: Boolean,
     ): KavitaApi {
         val apiKeyInterceptor =
@@ -116,7 +116,7 @@ object KavitaApiFactory {
                 .addNetworkInterceptor(CrossHostApiKeyGuard)
                 .build()
 
-        val retrofit = baseRetrofitBuilder(config.serverUrl, client.forKavita(config)).build()
+        val retrofit = baseRetrofitBuilder(config.serverUrl, client.forServer(config)).build()
         return retrofit.create(KavitaApi::class.java)
     }
 

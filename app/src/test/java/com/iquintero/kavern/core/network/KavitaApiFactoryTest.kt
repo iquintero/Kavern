@@ -1,6 +1,6 @@
 package com.iquintero.kavern.core.network
 
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -9,7 +9,7 @@ class KavitaApiFactoryTest {
     private fun config(
         apiKey: String = "key",
         url: String = "https://kavita.test",
-    ) = AppConfig(serverUrl = url, apiKey = apiKey, imageApiKey = apiKey, userId = 1)
+    ) = KavitaConfig(serverUrl = url, apiKey = apiKey, imageApiKey = apiKey, userId = 1)
 
     @Test
     fun `the same settings get the same client, so connections are reused`() {

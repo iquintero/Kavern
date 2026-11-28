@@ -107,11 +107,11 @@ import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.NetworkUtils
 import com.iquintero.kavern.core.network.ServerReachability
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.ImageReaderMode
 import com.iquintero.kavern.core.storage.ReaderPrefs
 import com.iquintero.kavern.core.storage.ReaderThemeMode
+import com.iquintero.kavern.core.storage.ServerConfig
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.ReaderTocItem
@@ -182,7 +182,7 @@ internal fun ReaderWebView(
     fontOption: ReaderFontOption,
     textAlignCss: String,
     themeMode: ReaderThemeMode,
-    config: AppConfig?,
+    config: ServerConfig?,
     fromOffline: Boolean,
     offlineAssetPaths: Set<String>,
     onToggleOverlay: () -> Unit,

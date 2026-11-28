@@ -5,9 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.ImageReaderMode
 import com.iquintero.kavern.core.storage.ReaderThemeMode
+import com.iquintero.kavern.core.storage.ServerConfig
 import com.iquintero.kavern.ui.reader.model.ReaderFontOption
 import com.iquintero.kavern.ui.reader.viewmodel.ReaderUiState
 
@@ -25,7 +25,7 @@ data class ReaderRenderParams(
     val uiState: ReaderUiState,
     val serverUrl: String?,
     val apiKey: String?,
-    val config: AppConfig?,
+    val config: ServerConfig?,
     val fontSize: Float,
     val lineHeight: Float,
     val padding: Dp,

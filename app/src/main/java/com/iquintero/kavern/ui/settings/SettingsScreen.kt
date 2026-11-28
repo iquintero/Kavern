@@ -41,8 +41,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.network.grimmory.isGrimmory
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.GrimmoryConfig
+import com.iquintero.kavern.core.storage.toServer
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.ui.settings.screens.SettingsAboutScreen
 import com.iquintero.kavern.ui.settings.screens.SettingsAdvancedScreen
@@ -89,7 +90,7 @@ fun SettingsScreen(
     var selected by remember { mutableStateOf<SettingsCategory?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val isGrimmory = appPreferences.sessionConfig?.isGrimmory == true
+    val isGrimmory = appPreferences.sessionConfig?.toServer() is GrimmoryConfig
     val categories =
         listOf(
             SettingsCategory.General,

@@ -76,12 +76,16 @@ import coil.disk.DiskCache
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.ServerReachability
-import com.iquintero.kavern.core.network.forKavita
+import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
 import com.iquintero.kavern.core.startup.StartupManager
 import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.AppTheme
+import com.iquintero.kavern.core.storage.GrimmoryConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.core.storage.ServerConfig
+import com.iquintero.kavern.core.storage.toServer
 import com.iquintero.kavern.data.repository.ComicPageFallback
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.CollectionsRepository
@@ -95,7 +99,6 @@ import com.iquintero.kavern.ui.grimmory.GrimmorySignInPrompt
 import com.iquintero.kavern.ui.history.HistoryScreen
 import com.iquintero.kavern.ui.home.HomeScreen
 import com.iquintero.kavern.ui.library.LibraryV2Screen
-import com.iquintero.kavern.ui.navigation.AppMode
 import com.iquintero.kavern.ui.navigation.MainScreen
 import com.iquintero.kavern.ui.navigation.grimmoryGraph
 import com.iquintero.kavern.ui.navigation.kavitaGraph
@@ -142,8 +145,7 @@ class MainActivity : AppCompatActivity() {
             key(current) {
                 val components = remember { StartupManager.components(AppPreferences(applicationContext, current)) }
                 KavernApp(
-                    mode = AppMode.of(current.config),
-                    initialConfig = current.config,
+                    server = current.config.toServer(),
                     initialLanguage = initialLanguage,
                     appPreferences = components.preferences,
                     libraryRepository = components.libraryRepository,
@@ -255,8 +257,7 @@ private const val COVER_CACHE_BYTES = 64L * 1024 * 1024
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun KavernApp(
-    mode: AppMode,
-    initialConfig: AppConfig,
+    server: ServerConfig?,
     initialLanguage: String,
     appPreferences: AppPreferences,
     libraryRepository: LibraryRepository,
@@ -322,13 +323,12 @@ fun KavernApp(
     val currentRoute = backStackEntry?.destination?.route
     val mainRoutes = MainScreen.items.map { it.route }
     val isMainRoute = MainScreen.items.any { item -> currentRoute?.startsWith(item.route) == true }
-    val config by appPreferences.configFlow.collectAsState(initial = initialConfig)
     val networkStatus by NetworkMonitor.getInstance(context, appPreferences).status.collectAsState()
 
     // The phone can have internet while a home-only server is out of reach, so ask the server directly
     // whenever the connection changes and then keep checking while the app is open.
-    LaunchedEffect(config.serverUrl, config.caCertificate, networkStatus.isOnlineAllowed, networkStatus.connectionType) {
-        if (config.serverUrl.isBlank() || !networkStatus.isOnlineAllowed) return@LaunchedEffect
+    LaunchedEffect(server, networkStatus.isOnlineAllowed, networkStatus.connectionType) {
+        if (server == null || !networkStatus.isOnlineAllowed) return@LaunchedEffect
         val calls =
             runCatching {
                 OkHttpClient
@@ -338,10 +338,10 @@ fun KavernApp(
                     .connectTimeout(SERVER_PROBE_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .callTimeout(SERVER_PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .build()
-                    .forKavita(config)
+                    .forServer(server)
             }.getOrNull() ?: return@LaunchedEffect
         while (true) {
-            ServerReachability.probe(calls, config.serverUrl)
+            ServerReachability.probe(calls, server.serverUrl)
             delay(SERVER_PROBE_INTERVAL_MS)
         }
     }
@@ -434,7 +434,7 @@ fun KavernApp(
         }
 
         val imageLoader =
-            remember(maxThumbnailsParallel, config, einkMode) {
+            remember(maxThumbnailsParallel, server, einkMode) {
                 val dispatcher =
                     Dispatcher().apply {
                         maxRequestsPerHost = maxThumbnailsParallel
@@ -448,7 +448,7 @@ fun KavernApp(
                         .build()
                 ImageLoader
                     .Builder(context)
-                    .callFactory(okHttpClient.forKavita(config))
+                    .callFactory(server?.let { okHttpClient.forServer(it) } ?: okHttpClient)
                     // Keep covers on disk so the library still looks right offline. Kavita's
                     // cache headers are short-lived, so ignore them and rely on the size cap.
                     .respectCacheHeaders(false)
@@ -461,13 +461,16 @@ fun KavernApp(
                             .maxSizeBytes(COVER_CACHE_BYTES)
                             .build()
                     }.components {
-                        add(
-                            ComicPageFallback(context, config) {
-                                NetworkMonitor
-                                    .getInstance(context, appPreferences)
-                                    .status.value.isOnlineAllowed
-                            },
-                        )
+                        // Comic pages can be read out of the archive when the server cannot serve them; only Kavita has them.
+                        if (server is KavitaConfig) {
+                            add(
+                                ComicPageFallback(context, server) {
+                                    NetworkMonitor
+                                        .getInstance(context, appPreferences)
+                                        .status.value.isOnlineAllowed
+                                },
+                            )
+                        }
                     }.build()
             }
 
@@ -521,7 +524,7 @@ fun KavernApp(
                             }
                         }
                     }
-                    if (mode == AppMode.Grimmory) GrimmorySignInPrompt(config, appPreferences)
+                    if (server is GrimmoryConfig) GrimmorySignInPrompt(server, appPreferences)
                     NavHost(
                         navController = navController,
                         startDestination = MainScreen.Home.route,
@@ -532,13 +535,13 @@ fun KavernApp(
                         popEnterTransition = { if (einkMode) EnterTransition.None else fadeIn(tween(SCREEN_FADE_MS)) },
                         popExitTransition = { if (einkMode) ExitTransition.None else fadeOut(tween(SCREEN_FADE_MS)) },
                     ) {
-                        if (mode == AppMode.Grimmory) {
-                            grimmoryGraph(navController, appPreferences, config, authRepository, readerRepository, cacheManager)
+                        if (server is GrimmoryConfig) {
+                            grimmoryGraph(navController, appPreferences, server, authRepository, readerRepository, cacheManager)
                         } else {
                             kavitaGraph(
                                 navController,
                                 appPreferences,
-                                config,
+                                server as? KavitaConfig ?: KavitaConfig.None,
                                 libraryRepository,
                                 authRepository,
                                 seriesRepository,

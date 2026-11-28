@@ -51,8 +51,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.repository.SeriesRepository
 import com.iquintero.kavern.ui.common.COVER_ASPECT_RATIO
@@ -83,8 +83,8 @@ fun HomeScreen(
     val viewModel: HomeViewModel =
         viewModel(factory = HomeViewModel.provideFactory(seriesRepository, cacheManager, appPreferences))
     val uiState by viewModel.state.collectAsState()
-    val config by appPreferences.configFlow.collectAsState(
-        initial = AppConfig(serverUrl = "", apiKey = "", imageApiKey = "", userId = 0),
+    val config by appPreferences.kavitaConfigFlow.collectAsState(
+        initial = KavitaConfig.None,
     )
     val showDownloadBadges by appPreferences.showDownloadBadgesFlow.collectAsState(initial = true)
     val sections = uiState.sections
@@ -152,7 +152,7 @@ fun HomeScreen(
 private fun androidx.compose.foundation.lazy.LazyListScope.seriesRow(
     titleRes: Int,
     series: List<Series>,
-    config: AppConfig,
+    config: KavitaConfig,
     downloadStates: Map<Int, DownloadState>,
     showDownloadBadges: Boolean,
     onOpenSeries: (Int) -> Unit,
@@ -190,7 +190,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.seriesRow(
 @Composable
 private fun ResumeCard(
     series: Series,
-    config: AppConfig,
+    config: KavitaConfig,
     downloadState: DownloadState,
     onOpenSeries: (Int) -> Unit,
 ) {

@@ -526,7 +526,7 @@ class BrowseViewModel(
         val current = _state.value
         if (current.isMetadataLoading || current.languagesRemote.isNotEmpty()) return
         viewModelScope.launch {
-            val cfg = appPreferences.configFlow.first()
+            val cfg = appPreferences.kavitaConfigFlow.first()
             if (!cfg.isConfigured) return@launch
             _state.update { it.copy(isMetadataLoading = true, metadataError = null) }
             val api = KavitaApiFactory.createAuthenticated(cfg)
@@ -558,7 +558,7 @@ class BrowseViewModel(
     }
 
     suspend fun decodeSmartFilter(filterId: Int?): FilterV2Dto? {
-        val cfg = runCatchingCancellable { appPreferences.configFlow.first() }.getOrNull() ?: return null
+        val cfg = runCatchingCancellable { appPreferences.kavitaConfigFlow.first() }.getOrNull() ?: return null
         if (!cfg.isConfigured || filterId == null) return null
         val def = _state.value.smartFilters.find { it.id == filterId } ?: return null
         return runCatchingCancellable {

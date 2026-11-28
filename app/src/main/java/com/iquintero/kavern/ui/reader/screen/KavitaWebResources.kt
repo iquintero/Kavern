@@ -2,10 +2,11 @@ package com.iquintero.kavern.ui.reader.screen
 
 import android.webkit.WebResourceResponse
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.network.forKavita
+import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
 import com.iquintero.kavern.core.network.isSameOrigin
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.core.storage.ServerConfig
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -14,20 +15,21 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 
 internal class KavitaWebResources(
-    private val config: AppConfig,
+    private val config: ServerConfig,
 ) {
     private val origin = config.serverUrl.toHttpUrl()
-    private val calls = client.forKavita(config)
+    private val calls = client.forServer(config)
 
     fun fetch(url: HttpUrl): WebResourceResponse? {
         if (!origin.isSameOrigin(url)) return null
         val clean = url.withoutApiKey()
         val request = Request.Builder().url(clean)
-        if (clean.pathSegments.lastOrNull() == "book-resources") {
+        val apiKey = (config as? KavitaConfig)?.apiKey
+        if (apiKey != null && clean.pathSegments.lastOrNull() == "book-resources") {
             // Keep compatibility with Kavita versions that read the key from the query.
             request
-                .url(clean.newBuilder().addQueryParameter("apiKey", config.apiKey).build())
-                .header("x-api-key", config.apiKey)
+                .url(clean.newBuilder().addQueryParameter("apiKey", apiKey).build())
+                .header("x-api-key", apiKey)
         }
         return try {
             val response = calls.newCall(request.build()).execute()

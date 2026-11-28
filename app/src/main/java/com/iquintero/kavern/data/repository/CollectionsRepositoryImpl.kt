@@ -17,7 +17,7 @@ class CollectionsRepositoryImpl(
     private val appPreferences: AppPreferences,
 ) : CollectionsRepository {
     override suspend fun getCollections(): List<Collection> {
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return emptyList()
 
         if (!NetworkUtils.isOnline(context)) throw IOException("Offline")
@@ -35,7 +35,7 @@ class CollectionsRepositoryImpl(
     }
 
     override suspend fun getCollectionsAll(ownedOnly: Boolean): List<Collection> {
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return emptyList()
 
         if (!NetworkUtils.isOnline(context)) throw IOException("Offline")
@@ -57,7 +57,7 @@ class CollectionsRepositoryImpl(
         page: Int,
         pageSize: Int,
     ): List<Series> {
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return emptyList()
 
         if (!NetworkUtils.isOnline(context)) throw IOException("Offline")

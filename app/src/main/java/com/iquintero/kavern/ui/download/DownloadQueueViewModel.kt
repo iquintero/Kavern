@@ -9,8 +9,8 @@ import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.downloadv2.DownloadManagerV2
 import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
 import com.iquintero.kavern.core.logging.LoggingManager
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.VolumeDto
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
@@ -33,14 +33,14 @@ class DownloadQueueViewModel(
     private val cacheManager: CacheManager,
     private val deleteDownload: suspend (Long) -> Boolean,
     private val enqueueWorker: suspend () -> Unit,
-    configFlow: Flow<AppConfig>,
+    configFlow: Flow<KavitaConfig>,
 ) : ViewModel() {
     /** Server address and keys, needed to show cover images. */
-    val config: StateFlow<AppConfig> =
+    val config: StateFlow<KavitaConfig> =
         configFlow.stateIn(
             scope = viewModelScope,
             started = SharingStarted.Lazily,
-            initialValue = AppConfig(serverUrl = "", apiKey = "", imageApiKey = "", userId = 0),
+            initialValue = KavitaConfig.None,
         )
 
     val tasks =
@@ -261,7 +261,7 @@ object DownloadQueueViewModelFactory {
                     cacheManager,
                     deleteDownload = { itemId -> storage.deleteDownload(db, itemId) },
                     enqueueWorker = { DownloadManagerV2.enqueueWorker(preferences) },
-                    configFlow = preferences.configFlow,
+                    configFlow = preferences.kavitaConfigFlow,
                 )
             }
         }

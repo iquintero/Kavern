@@ -54,8 +54,8 @@ import coil.compose.SubcomposeAsyncImageContent
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.network.KavitaApiFactory
 import com.iquintero.kavern.core.network.NetworkUtils
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.api.dto.ReadHistoryEventDto
 import com.iquintero.kavern.data.api.dto.ReadingHistorySessionDto
@@ -87,8 +87,8 @@ fun HistoryScreen(
     appPreferences: AppPreferences,
     onBack: () -> Unit,
 ) {
-    val config by appPreferences.configFlow.collectAsState(
-        initial = AppConfig(serverUrl = "", apiKey = "", imageApiKey = "", userId = 0),
+    val config by appPreferences.kavitaConfigFlow.collectAsState(
+        initial = KavitaConfig.None,
     )
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -185,7 +185,7 @@ private fun CenteredBox(content: @Composable () -> Unit) {
 private fun HistoryContent(
     view: HistoryView,
     period: HistoryPeriod,
-    config: AppConfig,
+    config: KavitaConfig,
     hasMore: Boolean,
     loadingMore: Boolean,
     onPeriod: (HistoryPeriod) -> Unit,
@@ -348,7 +348,7 @@ private val CoverHeight = 60.dp
 @Composable
 private fun HistoryRow(
     entry: HistoryEntry,
-    config: AppConfig,
+    config: KavitaConfig,
 ) {
     val cover = entry.seriesId?.let { seriesCoverUrl(config, it) }
     val timeFormat = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
@@ -492,7 +492,7 @@ private sealed interface HistoryFetch {
 
 private suspend fun loadMoreHistory(
     context: Context,
-    config: AppConfig,
+    config: KavitaConfig,
     current: HistoryData,
 ): HistoryData {
     if (!current.hasMore) return current.copy(loadingMore = false)
@@ -511,7 +511,7 @@ private suspend fun loadMoreHistory(
 /** One page of sessions; Kavita 0.8.9 replaced the history route, so older servers fall back to the original one. */
 private suspend fun fetchHistoryPage(
     context: Context,
-    config: AppConfig,
+    config: KavitaConfig,
     page: Int,
 ): HistoryFetch {
     val api = KavitaApiFactory.createAuthenticated(config)
@@ -546,7 +546,7 @@ private suspend fun fetchHistoryPage(
 
 private suspend fun fetchLegacyHistory(
     context: Context,
-    config: AppConfig,
+    config: KavitaConfig,
 ): HistoryFetch {
     val api = KavitaApiFactory.createAuthenticated(config)
     val userId =

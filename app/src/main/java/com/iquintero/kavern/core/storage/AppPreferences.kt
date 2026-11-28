@@ -12,7 +12,6 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
-import com.iquintero.kavern.core.network.grimmory.grimmory
 import com.iquintero.kavern.core.network.grimmory.grimmorySecret
 import com.iquintero.kavern.core.prefetch.PrefetchPolicy
 import com.iquintero.kavern.domain.model.Collection
@@ -196,6 +195,12 @@ class AppPreferences(
             .distinctUntilChanged()
 
     val configFlow: Flow<AppConfig> = session?.let { flowOf(it.config) } ?: activeSessionFlow.map { it.config }
+
+    /** The server the app is connected to, or null when none is set up. */
+    val serverFlow: Flow<ServerConfig?> = configFlow.map { it.toServer() }.distinctUntilChanged()
+
+    /** For code that works with Kavita only: the Kavita server, or [KavitaConfig.None] when the app is not set up for one. */
+    val kavitaConfigFlow: Flow<KavitaConfig> = configFlow.map { it.toKavita() }.distinctUntilChanged()
 
     suspend fun isActiveSession(): Boolean = session == null || activeSessionFlow.first() == session
 
@@ -395,7 +400,7 @@ class AppPreferences(
             authMutex.withLock {
                 val prefs = context.dataStore.data.first()
                 val config = readConfig(prefs)
-                val account = config.grimmory
+                val account = config.toGrimmory()
                 if (account?.password == null || account.username != username || config.serverUrl.trimEnd('/') != serverUrl.trimEnd('/')) return@withLock
                 val kept = grimmorySecret(username)
                 val reference = prefs[KEY_CREDENTIALS_REF]
@@ -447,7 +452,7 @@ class AppPreferences(
                     }
                     secureStorage.removeKavitaKeys(previousRef)
                     // The tokens of a Grimmory account that is no longer the saved one are not kept.
-                    previous.grimmory?.takeIf { it.username != config.grimmory?.username || previous.serverUrl.trimEnd('/') != config.serverUrl.trimEnd('/') }?.let {
+                    previous.toGrimmory()?.takeIf { it.username != config.toGrimmory()?.username || previous.serverUrl.trimEnd('/') != config.serverUrl.trimEnd('/') }?.let {
                         GrimmoryServers.forget(previous.serverUrl, it.username)
                     }
                 }

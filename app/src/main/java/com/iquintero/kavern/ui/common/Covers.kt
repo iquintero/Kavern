@@ -1,9 +1,9 @@
 package com.iquintero.kavern.ui.common
 
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
 
 fun seriesCoverUrl(
-    config: AppConfig,
+    config: KavitaConfig,
     seriesId: Int,
 ): String? {
     if (config.serverUrl.isBlank() || config.apiKey.isBlank()) return null
@@ -12,7 +12,7 @@ fun seriesCoverUrl(
 }
 
 fun collectionCoverUrl(
-    config: AppConfig,
+    config: KavitaConfig,
     collectionId: Int,
 ): String? {
     if (config.serverUrl.isBlank() || config.imageApiKey.isBlank()) return null
@@ -21,7 +21,7 @@ fun collectionCoverUrl(
 }
 
 fun readingListCoverUrl(
-    config: AppConfig,
+    config: KavitaConfig,
     readingListId: Int,
 ): String? {
     if (config.serverUrl.isBlank() || config.imageApiKey.isBlank()) return null
@@ -30,7 +30,7 @@ fun readingListCoverUrl(
 }
 
 fun personCoverUrl(
-    config: AppConfig,
+    config: KavitaConfig,
     personId: Int,
 ): String? {
     if (config.serverUrl.isBlank() || config.imageApiKey.isBlank()) return null
@@ -39,7 +39,7 @@ fun personCoverUrl(
 }
 
 fun volumeCoverUrl(
-    config: AppConfig,
+    config: KavitaConfig,
     volumeId: Int,
 ): String? {
     if (config.serverUrl.isBlank() || config.imageApiKey.isBlank()) return null
@@ -48,7 +48,7 @@ fun volumeCoverUrl(
 }
 
 fun chapterCoverUrl(
-    config: AppConfig,
+    config: KavitaConfig,
     chapterId: Int,
 ): String? {
     if (config.serverUrl.isBlank() || config.imageApiKey.isBlank()) return null

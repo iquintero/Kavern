@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.util.formatBytes
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.ui.common.StrongProgressBar
@@ -76,7 +76,7 @@ private const val FAILED_BORDER_ALPHA = 0.6f
 /** A series cover with a book icon behind it, so the row keeps its shape while the image loads or is unavailable. */
 @Composable
 private fun BookCover(
-    config: AppConfig,
+    config: KavitaConfig,
     seriesId: Int,
     width: Dp,
     height: Dp,
@@ -127,7 +127,7 @@ fun SectionHeader(
 @Composable
 fun BookRow(
     book: DownloadedBook,
-    config: AppConfig,
+    config: KavitaConfig,
     onOpen: () -> Unit,
     onRemove: () -> Unit,
     onChooseChapters: () -> Unit,
@@ -213,7 +213,7 @@ fun ActiveDownloadCard(
     job: DownloadJobV2Entity,
     title: String,
     subtitle: String?,
-    config: AppConfig,
+    config: KavitaConfig,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRetry: () -> Unit,

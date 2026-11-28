@@ -6,10 +6,10 @@ import android.graphics.BitmapFactory
 import com.iquintero.kavern.core.cache.LibraryV2CacheKeys
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.NetworkLoggingInterceptor
-import com.iquintero.kavern.core.network.forKavita
+import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.api.dto.AnnotationDto
 import com.iquintero.kavern.data.api.dto.AppUserCollectionDto
@@ -154,9 +154,9 @@ class CacheManagerImpl(
         if (thumbnailsDir == null) return series
         val p = policy()
         if (!p.globalEnabled) return series
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return series
-        val calls = httpClient.forKavita(config)
+        val calls = httpClient.forServer(config)
 
         return series.map { item ->
             if (item.localThumbPath != null) {
@@ -809,7 +809,7 @@ class CacheManagerImpl(
 
     /** Download and store a local series thumbnail if missing. */
     private suspend fun downloadThumbnailIfNeeded(
-        config: AppConfig,
+        config: KavitaConfig,
         calls: Call.Factory,
         seriesId: Int,
     ): String? {

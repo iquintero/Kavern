@@ -54,8 +54,8 @@ import com.iquintero.kavern.R
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.network.NetworkUtils
 import com.iquintero.kavern.core.network.ServerReachability
-import com.iquintero.kavern.core.network.grimmory.isGrimmory
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.ReaderPrefs
 import com.iquintero.kavern.core.storage.ReaderThemeMode
 import com.iquintero.kavern.core.util.runCatchingCancellable
@@ -206,7 +206,7 @@ internal fun BaseReaderScreen(
     var pendingScrollY by remember { mutableStateOf<Int?>(null) }
     var pendingScrollId by remember { mutableStateOf<String?>(null) }
     val readerPrefs by appPreferences.readerPrefsFlow.collectAsState(initial = ReaderPrefs())
-    val config by appPreferences.configFlow.collectAsState(initial = null)
+    val config by appPreferences.serverFlow.collectAsState(initial = null)
     val fontOptions = remember { readerFontOptions }
 
     var fontSize by remember { mutableStateOf(18f) }
@@ -568,7 +568,7 @@ internal fun BaseReaderScreen(
             val basePageText =
                 pageText(uiState.pageIndex, uiState.pageCount, uiState.bookInfo?.pageTitle, unitLabel)
             val barPageText =
-                if (config?.isGrimmory == true) {
+                if (config is GrimmoryConfig) {
                     // A Grimmory book has no pages or chapters to count, only how far along it is.
                     val within = if (pagedEnabled && pagedTotal > 0) (pagedPage + 1f) / pagedTotal else 0f
                     val percent = if (uiState.pageCount > 0) ((uiState.pageIndex + within) * 100 / uiState.pageCount).toInt() else 0

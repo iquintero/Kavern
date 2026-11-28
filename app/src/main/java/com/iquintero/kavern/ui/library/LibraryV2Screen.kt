@@ -43,8 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.domain.model.Library
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.model.filter.TriState
@@ -110,8 +110,8 @@ fun LibraryV2Screen(
             presetApplied = true
         }
     }
-    val config by appPreferences.configFlow.collectAsState(
-        initial = AppConfig(serverUrl = "", apiKey = "", imageApiKey = "", userId = 0),
+    val config by appPreferences.kavitaConfigFlow.collectAsState(
+        initial = KavitaConfig.None,
     )
     val showDownloadBadges by appPreferences.showDownloadBadgesFlow.collectAsState(initial = true)
     val downloadStates = uiState.downloadStates
@@ -320,7 +320,7 @@ private fun SeriesCoverGrid(
     items: List<Series>,
     isLoading: Boolean,
     error: String?,
-    config: AppConfig,
+    config: KavitaConfig,
     downloadStates: Map<Int, DownloadState>,
     showDownloadBadges: Boolean,
     onRetry: () -> Unit,

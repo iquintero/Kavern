@@ -48,13 +48,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
-import com.iquintero.kavern.core.network.grimmory.grimmory
 import com.iquintero.kavern.core.network.grimmory.grimmoryLogin
 import com.iquintero.kavern.core.network.grimmory.grimmoryPasswordSecret
 import com.iquintero.kavern.core.network.isSameOrigin
 import com.iquintero.kavern.core.network.readKavitaCaCertificate
 import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.toGrimmory
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.KavitaConnectionException
 import com.iquintero.kavern.domain.repository.KavitaConnectionException.Problem
@@ -144,9 +144,10 @@ internal fun SettingsServerScreen(
         savedServerUrl = config.serverUrl
         useHttps = !config.serverUrl.startsWith("http://", ignoreCase = true)
         storedApiKey = config.apiKey
-        grimmoryMode = config.grimmory != null
-        savedGrimmory = config.grimmory != null
-        grimmoryUser = config.grimmory?.username.orEmpty()
+        val grimmory = config.toGrimmory()
+        grimmoryMode = grimmory != null
+        savedGrimmory = grimmory != null
+        grimmoryUser = grimmory?.username.orEmpty()
         grimmoryPassword = ""
         storedImageApiKey = config.imageApiKey
         caCertificate = config.caCertificate

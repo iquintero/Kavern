@@ -68,8 +68,8 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.iquintero.kavern.R
 import com.iquintero.kavern.core.cache.CacheManager
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.domain.model.ReadState
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.model.filter.KavitaCombination
@@ -138,8 +138,8 @@ fun BrowseScreen(
 
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
-    val config by appPreferences.configFlow.collectAsState(
-        initial = AppConfig(serverUrl = "", apiKey = "", imageApiKey = "", userId = 0),
+    val config by appPreferences.kavitaConfigFlow.collectAsState(
+        initial = KavitaConfig.None,
     )
     val showDownloadBadges by appPreferences.showDownloadBadgesFlow.collectAsState(initial = true)
     val browsePageSize by appPreferences.browsePageSizeFlow.collectAsState(initial = 25)
@@ -695,7 +695,7 @@ private fun PlaceholderSeriesTile(
 @Composable
 private fun SeriesGrid(
     seriesList: List<Series>,
-    config: AppConfig,
+    config: KavitaConfig,
     isLoadingMore: Boolean,
     loadingPlaceholderCount: Int,
     gridState: LazyGridState,
@@ -839,7 +839,7 @@ private fun SeriesGrid(
 }
 
 private fun seriesCoverUrl(
-    config: AppConfig,
+    config: KavitaConfig,
     seriesId: Int,
 ): String? {
     if (config.serverUrl.isBlank() || config.apiKey.isBlank()) return null

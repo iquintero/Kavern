@@ -5,8 +5,8 @@ import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.KavitaApiFactory
 import com.iquintero.kavern.core.network.NetworkUtils
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.FilterV2Dto
 import com.iquintero.kavern.data.api.dto.SortOptionDto
 import com.iquintero.kavern.data.mapper.toDomain
@@ -22,11 +22,11 @@ import java.io.IOException
 
 class SeriesRepositoryImpl internal constructor(
     private val context: Context,
-    private val configFlow: Flow<AppConfig>,
+    private val configFlow: Flow<KavitaConfig>,
     private val cacheManager: CacheManager,
 ) : SeriesRepository {
     constructor(context: Context, appPreferences: AppPreferences, cacheManager: CacheManager) :
-        this(context, appPreferences.configFlow, cacheManager)
+        this(context, appPreferences.kavitaConfigFlow, cacheManager)
 
     override suspend fun getSeries(
         query: SeriesQuery,

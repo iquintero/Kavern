@@ -2,7 +2,7 @@ package com.iquintero.kavern
 
 import com.iquintero.kavern.core.network.KavitaApiFactory
 import com.iquintero.kavern.core.network.ServerReachability
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -155,7 +155,7 @@ class ServerReachabilityTest {
         ServerReachability.setClockForTesting(System::currentTimeMillis)
         val api =
             KavitaApiFactory.createAuthenticated(
-                AppConfig(serverUrl = "http://127.0.0.1:1", apiKey = "key", imageApiKey = "key", userId = 1),
+                KavitaConfig(serverUrl = "http://127.0.0.1:1", apiKey = "key", imageApiKey = "key", userId = 1),
             )
         val started = System.nanoTime()
         val failed = runCatching { runBlocking { api.getBookInfo(1) } }.isFailure

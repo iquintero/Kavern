@@ -10,12 +10,13 @@ import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.KavitaApiFactory
 import com.iquintero.kavern.core.network.NetworkLoggingInterceptor
 import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.forKavita
+import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.grimmory.GrimmoryServers
-import com.iquintero.kavern.core.network.grimmory.isGrimmory
 import com.iquintero.kavern.core.network.guardApiKey
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.GrimmoryConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
+import com.iquintero.kavern.core.storage.ServerConfig
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
@@ -152,8 +153,8 @@ class EpubDownloadStrategyV2(
             LoggingManager.w("EpubDownloadV2", "Offline; job=${job.id} failed")
             return
         }
-        val config = appPreferences.configFlow.first()
-        if (!config.isConfigured) {
+        val config = appPreferences.serverFlow.first()
+        if (config == null) {
             updateJob(
                 job,
                 status = DownloadJobV2Entity.STATUS_FAILED,
@@ -258,11 +259,18 @@ class EpubDownloadStrategyV2(
     }
 
     /** Where the pages of a book come from: the Kavita server's book pages, or the parts of a book on a Grimmory server. */
-    private fun bookPages(config: AppConfig): suspend (Int, Int) -> String {
-        if (config.isGrimmory) {
-            val reading = GrimmoryServers.serverFor(config).reading
-            return { book, page -> withContext(Dispatchers.IO) { reading.page(book, page) } }
+    private fun bookPages(config: ServerConfig): suspend (Int, Int) -> String =
+        when (config) {
+            is GrimmoryConfig -> grimmoryPages(config)
+            is KavitaConfig -> kavitaPages(config)
         }
+
+    private fun grimmoryPages(config: GrimmoryConfig): suspend (Int, Int) -> String {
+        val reading = GrimmoryServers.serverFor(config).reading
+        return { book, page -> withContext(Dispatchers.IO) { reading.page(book, page) } }
+    }
+
+    private fun kavitaPages(config: KavitaConfig): suspend (Int, Int) -> String {
         val api = KavitaApiFactory.createAuthenticated(config)
         return { chapter, page ->
             val response = api.getBookPage(chapter, page)
@@ -278,7 +286,7 @@ class EpubDownloadStrategyV2(
     private suspend fun rewriteAndDownloadImages(
         html: String,
         assetsRelativeDir: String,
-        config: AppConfig,
+        config: ServerConfig,
         pending: DownloadStorageManager.DownloadWrite,
     ): Pair<String, Long> =
         withContext(Dispatchers.IO) {
@@ -286,7 +294,7 @@ class EpubDownloadStrategyV2(
             val matcher = SRC_PATTERN.matcher(html)
             val replacements = mutableMapOf<String, String>()
             var totalBytes = 0L
-            val calls = httpClient.forKavita(config)
+            val calls = httpClient.forServer(config)
 
             while (matcher.find()) {
                 val src = matcher.group(1) ?: continue
@@ -302,7 +310,7 @@ class EpubDownloadStrategyV2(
                         .orEmpty()
                 val fileName = hashName(absoluteUrl) + ext
                 try {
-                    val (localPath, bytes) = downloadBinary(absoluteUrl, "$assetsRelativeDir/$fileName", config.apiKey, calls, pending)
+                    val (localPath, bytes) = downloadBinary(absoluteUrl, "$assetsRelativeDir/$fileName", (config as? KavitaConfig)?.apiKey.orEmpty(), calls, pending)
                     totalBytes += bytes
                     replacements[src] = toHtmlUri(localPath)
                 } catch (e: IOException) {

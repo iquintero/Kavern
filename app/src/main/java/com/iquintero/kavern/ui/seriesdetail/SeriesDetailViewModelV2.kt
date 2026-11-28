@@ -38,7 +38,7 @@ class SeriesDetailViewModelV2(
 ) : ViewModel() {
     private val _state = MutableStateFlow(SeriesDetailUiStateV2())
     val state: StateFlow<SeriesDetailUiStateV2> = _state
-    private var latestConfig: com.iquintero.kavern.core.storage.AppConfig? = null
+    private var latestConfig: com.iquintero.kavern.core.storage.KavitaConfig? = null
 
     init {
         load()
@@ -187,7 +187,7 @@ class SeriesDetailViewModelV2(
                 _state.update { it.copy(error = "Offline mode") }
                 return@launch
             }
-            val config = appPreferences.configFlow.first()
+            val config = appPreferences.kavitaConfigFlow.first()
             if (!config.isConfigured) {
                 _state.update { it.copy(error = "Not configured") }
                 return@launch
@@ -233,7 +233,7 @@ class SeriesDetailViewModelV2(
                 _state.update { it.copy(error = "Offline mode") }
                 return@launch
             }
-            val config = appPreferences.configFlow.first()
+            val config = appPreferences.kavitaConfigFlow.first()
             if (!config.isConfigured) {
                 _state.update { it.copy(error = "Not configured") }
                 return@launch
@@ -347,7 +347,7 @@ class SeriesDetailViewModelV2(
                     return@launch
                 }
             }
-            val config = appPreferences.configFlow.first()
+            val config = appPreferences.kavitaConfigFlow.first()
             latestConfig = config
             if (!config.isConfigured) {
                 _state.update { it.copy(isLoading = false, error = "Not configured") }

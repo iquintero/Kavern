@@ -20,7 +20,7 @@ class ReadingListRepositoryImpl(
         pageNumber: Int,
         pageSize: Int,
     ): List<ReadingList> {
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) return emptyList()
 
         if (!NetworkUtils.isOnline(context)) throw IOException("Offline")

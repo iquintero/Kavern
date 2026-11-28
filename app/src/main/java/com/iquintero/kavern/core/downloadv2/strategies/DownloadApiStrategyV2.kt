@@ -8,7 +8,7 @@ import com.iquintero.kavern.core.downloadv2.DownloadStrategyV2
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.NetworkLoggingInterceptor
 import com.iquintero.kavern.core.network.NetworkMonitor
-import com.iquintero.kavern.core.network.forKavita
+import com.iquintero.kavern.core.network.forServer
 import com.iquintero.kavern.core.network.guardApiKey
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
@@ -101,7 +101,7 @@ class DownloadApiStrategyV2(
             failJob(job, "Offline mode")
             return
         }
-        val config = appPreferences.configFlow.first()
+        val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) {
             failJob(job, "Not configured")
             return
@@ -141,7 +141,7 @@ class DownloadApiStrategyV2(
                     .addHeader("x-api-key", config.apiKey)
                     .get()
                     .build()
-            httpClient.forKavita(config).newCall(request).execute().use { response ->
+            httpClient.forServer(config).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     failJob(job, "HTTP ${response.code}")
                     return

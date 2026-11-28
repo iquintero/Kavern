@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.iquintero.kavern.R
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.ui.common.DownloadState
 import com.iquintero.kavern.ui.common.DownloadStateBadge
 import com.iquintero.kavern.ui.common.rememberServerConnection
@@ -77,7 +77,7 @@ fun CoverProgressBar(
 @Composable
 fun SeriesCoverCard(
     series: com.iquintero.kavern.domain.model.Series,
-    config: AppConfig,
+    config: KavitaConfig,
     downloadState: DownloadState,
     showDownloadBadges: Boolean,
     onOpenSeries: (Int) -> Unit,

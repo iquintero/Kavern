@@ -55,8 +55,8 @@ import com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.KavitaApiFactory
 import com.iquintero.kavern.core.network.NetworkUtils
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.KavitaConfig
 import com.iquintero.kavern.data.api.dto.ReaderProgressDto
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
@@ -91,8 +91,8 @@ fun VolumeDetailScreenV2(
         }
     val chapterDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
     val payload = remember(appPreferences.profile, volumeId) { VolumeDetailCache.get(appPreferences.profile, volumeId) }
-    val config by appPreferences.configFlow.collectAsState(
-        initial = AppConfig(serverUrl = "", apiKey = "", imageApiKey = "", userId = 0),
+    val config by appPreferences.kavitaConfigFlow.collectAsState(
+        initial = KavitaConfig.None,
     )
     var coverExpanded by remember { mutableStateOf(false) }
     var summaryExpanded by remember { mutableStateOf(false) }
@@ -189,7 +189,7 @@ fun VolumeDetailScreenV2(
                 onConsumeReaderReturn()
                 return@LaunchedEffect
             }
-            val cfg = appPreferences.configFlow.first()
+            val cfg = appPreferences.kavitaConfigFlow.first()
             if (cfg.isConfigured) {
                 val api = KavitaApiFactory.createAuthenticated(cfg)
                 val resp = api.getVolumeById(volumeId)
