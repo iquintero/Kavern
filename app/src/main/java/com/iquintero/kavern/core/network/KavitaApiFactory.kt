@@ -19,23 +19,18 @@ object KavitaApiFactory {
     // An unreachable server (e.g. a home server on mobile data) should be noticed quickly.
     private const val CONNECT_TIMEOUT_SECONDS = 8L
 
+    private val moshi: Moshi by lazy { Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build() }
+
     private fun baseRetrofitBuilder(
         baseUrl: String,
         client: Call.Factory,
-    ): Retrofit.Builder {
-        val moshi =
-            Moshi
-                .Builder()
-                .addLast(KotlinJsonAdapterFactory())
-                .build()
-
-        return Retrofit
+    ): Retrofit.Builder =
+        Retrofit
             .Builder()
             .baseUrl(if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/")
             .callFactory(client)
             .addConverterFactory(ScalarsConverterFactory.create())
             .addConverterFactory(MoshiConverterFactory.create(moshi))
-    }
 
     fun createUnauthenticated(baseUrl: String): KavitaApi {
         val client =
@@ -52,9 +47,43 @@ object KavitaApiFactory {
         return retrofit.create(KavitaApi::class.java)
     }
 
+    /** The clients in use, by what they were made for. A client keeps its connections, so every call must not make its own. */
+    private val clients =
+        object : LinkedHashMap<ClientKey, KavitaApi>(CACHED_CLIENTS, LOAD_FACTOR, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ClientKey, KavitaApi>?): Boolean = size > CACHED_CLIENTS
+        }
+
+    private data class ClientKey(
+        val config: AppConfig,
+        val followRedirects: Boolean,
+    )
+
+    /** What every client shares: the connections, the threads and the timeouts. */
+    private val shared: OkHttpClient by lazy {
+        OkHttpClient
+            .Builder()
+            .callTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /**
+     * The API of the server [config] points to. The same one is handed out again for the same settings, so that
+     * requests reuse their connections instead of connecting again each time.
+     */
     fun createAuthenticated(
         config: AppConfig,
         followRedirects: Boolean = true,
+    ): KavitaApi =
+        synchronized(clients) {
+            clients.getOrPut(ClientKey(config, followRedirects)) { build(config, followRedirects) }
+        }
+
+    private fun build(
+        config: AppConfig,
+        followRedirects: Boolean,
     ): KavitaApi {
         val apiKeyInterceptor =
             Interceptor { chain ->
@@ -78,20 +107,19 @@ object KavitaApiFactory {
             }
 
         val client =
-            OkHttpClient
-                .Builder()
+            shared
+                .newBuilder()
                 .addInterceptor(reachabilityInterceptor)
                 .addInterceptor(apiKeyInterceptor)
                 .addInterceptor(NetworkLoggingInterceptor)
                 .followRedirects(followRedirects)
                 .addNetworkInterceptor(CrossHostApiKeyGuard)
-                .callTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .readTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .writeTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .build()
 
         val retrofit = baseRetrofitBuilder(config.serverUrl, client.forKavita(config)).build()
         return retrofit.create(KavitaApi::class.java)
     }
+
+    private const val CACHED_CLIENTS = 4
+    private const val LOAD_FACTOR = 0.75f
 }

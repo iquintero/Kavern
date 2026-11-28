@@ -1,7 +1,6 @@
 package com.iquintero.kavern.core.sessions
 
 import com.iquintero.kavern.core.util.runCatchingCancellable
-import com.iquintero.kavern.data.api.KavitaApi
 import com.iquintero.kavern.data.api.dto.RecordedReadingSessionDto
 import com.iquintero.kavern.data.local.db.dao.ReaderDao
 import kotlinx.coroutines.sync.Mutex
@@ -15,11 +14,6 @@ import java.time.Instant
 internal class ReadingSessionUploader(
     private val dao: ReaderDao,
 ) {
-    suspend fun upload(
-        api: KavitaApi,
-        now: Long = System.currentTimeMillis(),
-    ) = upload(now) { api.recordReadingSession(it).isSuccessful }
-
     /** Sends each finished session with [send], which says whether the server took it. */
     suspend fun upload(
         now: Long = System.currentTimeMillis(),
