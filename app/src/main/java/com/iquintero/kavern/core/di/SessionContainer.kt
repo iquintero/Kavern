@@ -19,6 +19,7 @@ import com.iquintero.kavern.core.storage.ServerConfig
 import com.iquintero.kavern.core.storage.toServer
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.repository.AuthRepositoryImpl
+import com.iquintero.kavern.data.repository.BrowseMetadataRepository
 import com.iquintero.kavern.data.repository.CollectionsRepositoryImpl
 import com.iquintero.kavern.data.repository.HistoryRepository
 import com.iquintero.kavern.data.repository.LibraryRepositoryImpl
@@ -48,6 +49,7 @@ class KavitaRepositories internal constructor(
     val person: PersonRepository,
     val history: HistoryRepository,
     val stats: StatsRepository,
+    val browseMetadata: BrowseMetadataRepository,
 )
 
 /**
@@ -119,6 +121,7 @@ class SessionContainer internal constructor(
             person = PersonRepositoryImpl(preferences, kavitaApis, connectivity),
             history = HistoryRepository(preferences.kavitaConfigFlow, kavitaApis),
             stats = StatsRepository(preferences.kavitaConfigFlow, kavitaApis),
+            browseMetadata = BrowseMetadataRepository(preferences.kavitaConfigFlow, kavitaApis),
         )
     }
 

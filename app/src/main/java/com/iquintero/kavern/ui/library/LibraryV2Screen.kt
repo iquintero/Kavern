@@ -103,7 +103,15 @@ fun LibraryV2Screen(
         )
     val browseViewModel: BrowseViewModel =
         viewModel(
-            factory = BrowseViewModel.provideFactory(seriesRepository, appPreferences, cacheManager, session.kavitaApis, session.network, session.database.downloadV2Dao()),
+            factory =
+                BrowseViewModel.provideFactory(
+                    seriesRepository,
+                    appPreferences,
+                    cacheManager,
+                    session.kavita.browseMetadata,
+                    session.network,
+                    session.database.downloadV2Dao(),
+                ),
         )
     val uiState by viewModel.state.collectAsState()
     val browseState by browseViewModel.state.collectAsState()

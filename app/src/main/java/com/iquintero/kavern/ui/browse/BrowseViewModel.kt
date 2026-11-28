@@ -8,7 +8,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.iquintero.kavern.core.cache.CacheManager
 import com.iquintero.kavern.core.cache.LibraryV2CacheKeys
-import com.iquintero.kavern.core.network.KavitaApis
 import com.iquintero.kavern.core.network.NetworkMonitor
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.util.runCatchingCancellable
@@ -22,6 +21,7 @@ import com.iquintero.kavern.data.api.dto.LibraryDto
 import com.iquintero.kavern.data.api.dto.NamedDto
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.data.repository.BrowseMetadataRepository
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.Series
 import com.iquintero.kavern.domain.model.filter.KavitaCombination
@@ -77,7 +77,7 @@ class BrowseViewModel(
     private val seriesRepository: SeriesRepository,
     private val appPreferences: AppPreferences,
     private val cacheManager: CacheManager,
-    private val apis: KavitaApis,
+    private val metadata: BrowseMetadataRepository,
     private val networkMonitor: NetworkMonitor,
     private val downloadDao: DownloadV2Dao,
 ) : ViewModel() {
@@ -529,24 +529,16 @@ class BrowseViewModel(
             val cfg = appPreferences.kavitaConfigFlow.first()
             if (!cfg.isConfigured) return@launch
             _state.update { it.copy(isMetadataLoading = true, metadataError = null) }
-            val api = apis.createAuthenticated(cfg)
             runCatchingCancellable {
-                val languages = api.getLanguagesMeta().body().orEmpty()
-                val collections = api.getOwnedCollections(true).body().orEmpty()
-                val libraries = api.getLibrariesFilter().body().orEmpty()
-                val smart = api.getFilters().body().orEmpty()
-                val libIds = selectedLibraryIds.ifEmpty { libraries.map { it.id } }
-                val idsString = libIds.joinToString(",")
-                val tags = if (idsString.isNotEmpty()) api.getTagsForLibraries(idsString).body().orEmpty() else emptyList()
-                val genres = if (idsString.isNotEmpty()) api.getGenresForLibraries(idsString).body().orEmpty() else emptyList()
+                val loaded = metadata.load(selectedLibraryIds)
                 _state.update {
                     it.copy(
-                        languagesRemote = languages,
-                        collectionsRemote = collections,
-                        librariesRemote = libraries,
-                        smartFilters = smart,
-                        tagsRemote = tags,
-                        genresRemote = genres,
+                        languagesRemote = loaded.languages,
+                        collectionsRemote = loaded.collections,
+                        librariesRemote = loaded.libraries,
+                        smartFilters = loaded.smartFilters,
+                        tagsRemote = loaded.tags,
+                        genresRemote = loaded.genres,
                         isMetadataLoading = false,
                         metadataError = null,
                     )
@@ -561,10 +553,7 @@ class BrowseViewModel(
         val cfg = runCatchingCancellable { appPreferences.kavitaConfigFlow.first() }.getOrNull() ?: return null
         if (!cfg.isConfigured || filterId == null) return null
         val def = _state.value.smartFilters.find { it.id == filterId } ?: return null
-        return runCatchingCancellable {
-            val api = apis.createAuthenticated(cfg)
-            api.decodeFilter(DecodeFilterRequest(def.filter)).body()
-        }.getOrNull()
+        return runCatchingCancellable { metadata.decode(def.filter) }.getOrNull()
     }
 
     private data class SeriesDownloadInfo(
@@ -615,13 +604,13 @@ class BrowseViewModel(
             seriesRepository: SeriesRepository,
             appPreferences: AppPreferences,
             cacheManager: CacheManager,
-            apis: KavitaApis,
+            metadata: BrowseMetadataRepository,
             networkMonitor: NetworkMonitor,
             downloadDao: DownloadV2Dao,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
-                    BrowseViewModel(seriesRepository, appPreferences, cacheManager, apis, networkMonitor, downloadDao)
+                    BrowseViewModel(seriesRepository, appPreferences, cacheManager, metadata, networkMonitor, downloadDao)
                 }
             }
     }

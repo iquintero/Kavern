@@ -118,7 +118,7 @@ fun BrowseScreen(
         viewModel(
             factory =
                 LocalSession.current.let { session ->
-                    BrowseViewModel.provideFactory(seriesRepository, appPreferences, cacheManager, session.kavitaApis, session.network, session.database.downloadV2Dao())
+                    BrowseViewModel.provideFactory(seriesRepository, appPreferences, cacheManager, session.kavita.browseMetadata, session.network, session.database.downloadV2Dao())
                 },
         ),
 ) {
