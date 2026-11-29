@@ -24,6 +24,20 @@ internal data class GrimmoryTokens(
         )
 
     companion object {
+        /** The tokens in what the server answered to a sign-in, or null when it did not give both. */
+        fun from(
+            answer: Json,
+            now: Long,
+        ): GrimmoryTokens? {
+            val access = answer.str("accessToken") ?: return null
+            val refresh = answer.str("refreshToken") ?: return null
+            val seconds = (answer.num("expires") ?: DEFAULT_ACCESS_SECONDS).toLong()
+            return GrimmoryTokens(refresh, access, now + seconds * MS_PER_SECOND, now)
+        }
+
+        private const val DEFAULT_ACCESS_SECONDS = 7200.0
+        private const val MS_PER_SECOND = 1000L
+
         fun decode(text: String): GrimmoryTokens? {
             val json = (GrimmoryJson.parse(text) as? Json) ?: return null
             val refresh = json.str("refresh") ?: return null

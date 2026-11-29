@@ -116,6 +116,8 @@ class MainActivity : AppCompatActivity() {
             runBlocking { appPreferences.setAppLanguage(initialLanguage) }
         }
         applyLocale(initialLanguage)
+        // A start that is the browser coming back from a single sign-on; a restart of the screen is not one.
+        if (savedInstanceState == null) handleSignInCallback(intent)
 
         setContent {
             val session by appPreferences.activeSessionFlow.collectAsState(initial = null)
@@ -131,6 +133,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleSignInCallback(intent)
+    }
+
+    private fun handleSignInCallback(intent: Intent?) {
+        val address = intent?.data?.takeIf { it.scheme == "grimmory" }?.toString() ?: return
+        // Taken once: the same address must not be used again when the screen is made anew.
+        intent.data = null
+        AppContainer.from(applicationContext).onSignInCallback(address)
     }
 
     override fun onResume() {

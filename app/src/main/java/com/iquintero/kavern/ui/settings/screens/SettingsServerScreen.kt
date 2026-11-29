@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -50,14 +51,19 @@ import com.iquintero.kavern.R
 import com.iquintero.kavern.core.network.isSameOrigin
 import com.iquintero.kavern.core.network.readKavitaCaCertificate
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.storage.grimmoryLogin
 import com.iquintero.kavern.core.storage.grimmoryPasswordSecret
 import com.iquintero.kavern.core.storage.toGrimmory
+import com.iquintero.kavern.core.storage.toStored
+import com.iquintero.kavern.data.grimmory.OidcOutcome
 import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.repository.AuthRepository
 import com.iquintero.kavern.domain.repository.KavitaConnectionException
 import com.iquintero.kavern.domain.repository.KavitaConnectionException.Problem
 import com.iquintero.kavern.ui.common.LocalSession
+import com.iquintero.kavern.ui.grimmory.beginSso
+import com.iquintero.kavern.ui.grimmory.messageRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -112,7 +118,10 @@ internal fun SettingsServerScreen(
     var saveError by remember { mutableStateOf<String?>(null) }
     var caCertificate by remember { mutableStateOf<String?>(null) }
     var importingCertificate by remember { mutableStateOf(false) }
-    val busy = isSaving || importingCertificate
+    var startingSso by remember { mutableStateOf(false) }
+    var pendingSso by remember { mutableStateOf(false) }
+    val busy = isSaving || importingCertificate || startingSso
+    val session = LocalSession.current
     val signInRequired by LocalSession.current.app.grimmory.signInRequired
         .collectAsState()
     // A saved key is only a Kavita key when what is saved is a Kavita server; a Grimmory login is kept in the same place.
@@ -159,6 +168,7 @@ internal fun SettingsServerScreen(
         imageApiKeyInput = ""
         showHttpWarning = false
         pendingConfig = null
+        pendingSso = false
     }
 
     fun saveConfig(config: AppConfig) {
@@ -175,6 +185,33 @@ internal fun SettingsServerScreen(
                 isSaving = false
             }
             snackbarHostState.showSnackbar(context.getString(R.string.settings_kavita_saved_toast))
+        }
+    }
+
+    fun startSso(url: String) {
+        startingSso = true
+        scope.launch {
+            val problem = beginSso(context, session.app.grimmory, GrimmoryConfig(url, "", 0, caCertificate = caCertificate.takeIf { useHttps }))
+            startingSso = false
+            saveError = problem?.let { context.getString(it) }
+        }
+    }
+
+    // The browser has sent the user back from a single sign-on: what came of it is saved or told, whichever screen was waiting.
+    LaunchedEffect(Unit) {
+        session.app.grimmory.oidcOutcome.collect { outcome ->
+            when (outcome) {
+                is OidcOutcome.SignedIn -> {
+                    session.app.grimmory.oidcOutcome.value = null
+                    grimmoryMode = true
+                    saveConfig(outcome.config.toStored())
+                }
+                is OidcOutcome.Failed -> {
+                    session.app.grimmory.oidcOutcome.value = null
+                    saveError = context.getString(outcome.problem.messageRes())
+                }
+                null -> Unit
+            }
         }
     }
 
@@ -271,6 +308,22 @@ internal fun SettingsServerScreen(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                OutlinedButton(
+                    enabled = !busy && serverUrl.isNotBlank(),
+                    onClick = {
+                        focusManager.clearFocus()
+                        saveError = null
+                        val url = (if (useHttps) "https://" else "http://") + serverUrl.withoutHttpScheme()
+                        if (useHttps) {
+                            startSso(url)
+                        } else {
+                            pendingSso = true
+                            showHttpWarning = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.settings_grimmory_sso)) }
+                Text(stringResource(R.string.settings_grimmory_sso_help), style = MaterialTheme.typography.bodySmall)
             } else {
                 OutlinedTextField(
                     value =
@@ -461,6 +514,7 @@ internal fun SettingsServerScreen(
             onDismissRequest = {
                 showHttpWarning = false
                 pendingConfig = null
+                pendingSso = false
             },
             title = { Text(stringResource(R.string.settings_kavita_http_warning_title)) },
             text = { Text(stringResource(R.string.settings_kavita_http_warning_body)) },
@@ -468,9 +522,12 @@ internal fun SettingsServerScreen(
                 TextButton(
                     onClick = {
                         val config = pendingConfig
+                        val sso = pendingSso
                         pendingConfig = null
+                        pendingSso = false
                         showHttpWarning = false
                         useHttps = false
+                        if (sso) startSso("http://" + serverUrl.withoutHttpScheme())
                         config?.let { saveConfig(it) }
                     },
                 ) {
@@ -482,6 +539,7 @@ internal fun SettingsServerScreen(
                     onClick = {
                         showHttpWarning = false
                         pendingConfig = null
+                        pendingSso = false
                     },
                 ) {
                     Text(stringResource(R.string.general_cancel))

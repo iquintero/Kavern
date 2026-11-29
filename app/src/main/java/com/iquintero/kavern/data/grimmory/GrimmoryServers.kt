@@ -9,8 +9,11 @@ import com.iquintero.kavern.core.storage.GrimmoryConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.Call
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -43,6 +46,8 @@ internal class GrimmoryServers(
     private val tokenStores: ((serverUrl: String, username: String, dropPassword: () -> Unit) -> GrimmoryTokenStore)? = null,
     /** Called when an older save's password has been used to sign in once, and can be removed from what is saved. */
     private val passwordDropped: (serverUrl: String, username: String) -> Unit = { _, _ -> },
+    /** The client the single sign-on is made with, where it should not be the usual one. */
+    private val oidcClient: OkHttpClient? = null,
 ) {
     private data class Key(
         val url: String,
@@ -134,6 +139,83 @@ internal class GrimmoryServers(
         if (signInNeeded.value == username) signInNeeded.value = null
     }
 
+    /** What came of the last single sign-on, until the screen that waits for it has taken it. */
+    val oidcOutcome = MutableStateFlow<OidcOutcome?>(null)
+
+    private class PendingOidc(
+        val config: GrimmoryConfig,
+        val login: OidcLogin,
+        /** The account a sign-in is meant to renew, so that it is not taken for another one. */
+        val expectUser: String?,
+    )
+
+    @Volatile
+    private var pendingOidc: PendingOidc? = null
+
+    private fun oidcFor(config: GrimmoryConfig): GrimmoryOidc {
+        val origin = config.serverUrl.toHttpUrlOrNull() ?: throw OidcException(OidcProblem.InvalidAddress)
+        val plain =
+            oidcClient ?: OkHttpClient
+                .Builder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .build()
+        return GrimmoryOidc(plain.forServerCa(config), plain, origin, System::currentTimeMillis)
+    }
+
+    /**
+     * Begins a single sign-on with the server of [config] and says where to send the user's browser. The sign-in finishes in
+     * [completeOidc] when the browser is back. Blocks, as it asks the server. [expectUser] is the account being renewed, if any.
+     */
+    fun beginOidc(
+        config: GrimmoryConfig,
+        expectUser: String? = null,
+    ): HttpUrl {
+        val oidc = oidcFor(config)
+        val provider = oidc.provider() ?: throw OidcException(OidcProblem.NotEnabled)
+        val login = oidc.begin(provider)
+        pendingOidc = PendingOidc(config, login, expectUser)
+        oidcOutcome.value = null
+        return login.url
+    }
+
+    /**
+     * Finishes the sign-in the browser has come back from, keeps its tokens and says what came of it in [oidcOutcome]. An address
+     * that is not the way back from a sign-in is left alone, and false is returned. Blocks.
+     */
+    fun completeOidc(address: String): Boolean {
+        val callback = GrimmoryOidc.callbackOf(address) ?: return false
+        // Whatever the outcome, this sign-in is over: its state has been used.
+        val pending = pendingOidc
+        pendingOidc = null
+        oidcOutcome.value =
+            try {
+                val sent = callback.getOrThrow()
+                OidcOutcome.SignedIn(signInPending(pending ?: throw OidcException(OidcProblem.Expired), sent))
+            } catch (e: OidcException) {
+                OidcOutcome.Failed(e.problem)
+            } catch (_: IOException) {
+                OidcOutcome.Failed(OidcProblem.Unreachable)
+            }
+        // A renewed account is signed in for everything that holds it, with nothing more for a screen to do.
+        if (pending?.expectUser != null && oidcOutcome.value is OidcOutcome.SignedIn) oidcOutcome.value = null
+        return true
+    }
+
+    private fun signInPending(
+        pending: PendingOidc,
+        callback: OidcCallback,
+    ): GrimmoryConfig {
+        val oidc = oidcFor(pending.config)
+        val tokens = oidc.finish(pending.login, callback)
+        val username = oidc.username(tokens.accessToken.orEmpty())
+        if (pending.expectUser != null && username != pending.expectUser) throw OidcException(OidcProblem.WrongUser)
+        storeFor(pending.config.serverUrl, username).save(tokens)
+        forget(pending.config.serverUrl, username, keepTokens = true)
+        return pending.config.copy(username = username, password = null)
+    }
+
     /** Checks that what is saved still signs in, without a password: the tokens may have to be renewed to find out. */
     fun checkSignedIn(config: GrimmoryConfig) {
         val server = serverFor(config)
@@ -162,4 +244,16 @@ internal class GrimmoryServers(
         const val CONNECT_TIMEOUT_SECONDS = 5L
         const val HTTP_UNAUTHORIZED = 401
     }
+}
+
+/** What came of a single sign-on. */
+internal sealed interface OidcOutcome {
+    /** Signed in as the user of [config], whose tokens are kept. */
+    data class SignedIn(
+        val config: GrimmoryConfig,
+    ) : OidcOutcome
+
+    data class Failed(
+        val problem: OidcProblem,
+    ) : OidcOutcome
 }

@@ -54,6 +54,17 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The way back from a Grimmory single sign-on, which the server has to list among the addresses it allows. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="oauth2-callback"
+                    android:scheme="grimmory" />
+            </intent-filter>
         </activity>
     </application>
 

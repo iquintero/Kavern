@@ -10,6 +10,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.core.sync.ProgressSyncWorker
 import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.grimmory.GrimmoryHttpException
+import com.iquintero.kavern.data.grimmory.OidcOutcome
 import com.iquintero.kavern.ui.common.LocalSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,6 +56,16 @@ internal fun GrimmorySignInPrompt(
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
+    // A single sign-on that was started from here and did not work.
+    LaunchedEffect(Unit) {
+        session.app.grimmory.oidcOutcome.collect { outcome ->
+            if (outcome is OidcOutcome.Failed) {
+                session.app.grimmory.oidcOutcome.value = null
+                error = outcome.problem.messageRes()
+                busy = false
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = { later = true },
         title = { Text(stringResource(R.string.grimmory_sign_in_title)) },
@@ -70,6 +82,18 @@ internal fun GrimmorySignInPrompt(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        error = null
+                        scope.launch {
+                            val problem = beginSso(context, session.app.grimmory, config.copy(username = name), expectUser = name)
+                            busy = false
+                            error = problem
+                        }
+                    },
+                ) { Text(stringResource(R.string.grimmory_sso_sign_in)) }
                 error?.let {
                     Text(
                         stringResource(it),

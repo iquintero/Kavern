@@ -103,6 +103,11 @@ class AppContainer private constructor(
         server: ServerConfig,
     ): Call.Factory = client.forServer(server, grimmory)
 
+    /** The browser has sent the user back from a single sign-on at a Grimmory server; what came of it is in [GrimmoryServers.oidcOutcome]. */
+    fun onSignInCallback(address: String) {
+        scope.launch(Dispatchers.IO) { runCatchingCancellable { grimmory.completeOidc(address) } }
+    }
+
     /** Brings back the one-off jobs that wait for the app to be in front, e.g. sending reading progress. */
     fun onResume() {
         scope.launch {
