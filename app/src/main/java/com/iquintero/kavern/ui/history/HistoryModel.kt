@@ -27,6 +27,8 @@ internal data class HistoryEntry(
     val firstChapter: String?,
     val lastChapter: String?,
     val chapterCount: Int,
+    /** The last chapter read that day, for its cover: a book of its own where a series is made of books. Null when not known. */
+    val chapterId: Int?,
     /** Null on servers that do not report reading time. */
     val seconds: Int?,
     /** Null on servers that do not report pages. */
@@ -74,6 +76,7 @@ private data class Reading(
     val seriesId: Int?,
     val seriesName: String,
     val chapterLabels: List<String>,
+    val chapterIds: List<Int>,
     val seconds: Int?,
     val pages: Int?,
     val endedAt: Instant?,
@@ -131,6 +134,7 @@ private fun List<Reading>.toEntries(zone: ZoneId): List<HistoryEntry> =
                 firstChapter = labels.firstOrNull(),
                 lastChapter = labels.lastOrNull(),
                 chapterCount = labels.size,
+                chapterId = ordered.flatMap { it.chapterIds }.lastOrNull(),
                 seconds = seconds,
                 pages = pages,
                 lastReadAt =
@@ -196,6 +200,7 @@ private fun ReadingHistorySessionDto.toReading(zone: ZoneId): Reading {
         seriesId = seriesId,
         seriesName = seriesName.orEmpty(),
         chapterLabels = chapters.orEmpty().mapNotNull { it.label?.takeIf { label -> label.isNotBlank() } },
+        chapterIds = chapters.orEmpty().mapNotNull { it.chapterId },
         seconds = (durationSeconds ?: 0).coerceAtLeast(0),
         pages = (pagesRead ?: 0).coerceAtLeast(0),
         endedAt = ended,
@@ -210,6 +215,7 @@ private fun ReadHistoryEventDto.toReading(zone: ZoneId): Reading {
         date = raw?.take(DATE_LENGTH)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: instant?.atZone(zone)?.toLocalDate(),
         seriesId = seriesId,
         seriesName = seriesName.orEmpty(),
+        chapterIds = listOfNotNull(chapterId),
         chapterLabels = listOfNotNull(chapterNumber?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() }),
         seconds = null,
         pages = null,

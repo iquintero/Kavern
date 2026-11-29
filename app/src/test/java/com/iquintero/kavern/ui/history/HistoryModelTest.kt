@@ -20,6 +20,7 @@ class HistoryModelTest {
         seriesId: Int = 1,
         name: String = "Dracula",
         chapters: List<String> = listOf("Ch 1"),
+        chapterIds: List<Int?> = emptyList(),
         seconds: Int = 600,
         pages: Int = 3,
     ): ReadingHistorySessionDto {
@@ -31,7 +32,7 @@ class HistoryModelTest {
             localDate = "${date}T00:00:00",
             seriesId = seriesId,
             seriesName = name,
-            chapters = chapters.map { ReadingHistoryChapterDto(label = it) },
+            chapters = chapters.mapIndexed { i, label -> ReadingHistoryChapterDto(chapterId = chapterIds.getOrNull(i), label = label) },
             pagesRead = pages,
             durationSeconds = seconds,
         )
@@ -163,5 +164,45 @@ class HistoryModelTest {
         assertNull(entry.seconds)
         assertNull(view.summary.seconds)
         assertEquals(1, view.summary.books)
+    }
+
+    @Test
+    fun `a row takes the cover of the last book read that day`() {
+        val entry =
+            build(
+                session(at = "10:00:00", chapters = listOf("Red Rising"), chapterIds = listOf(11)),
+                session(at = "20:00:00", chapters = listOf("Golden Son"), chapterIds = listOf(12)),
+            ).days
+                .single()
+                .entries
+                .single()
+        assertEquals(12, entry.chapterId)
+    }
+
+    @Test
+    fun `a row has no book cover when the server named no chapter`() {
+        assertNull(
+            build(session())
+                .days
+                .single()
+                .entries
+                .single()
+                .chapterId,
+        )
+    }
+
+    @Test
+    fun `an older server's event still names the chapter`() {
+        val event =
+            ReadHistoryEventDto(seriesId = 1, seriesName = "Dracula", readDateUtc = "${today}T20:00:00", readDate = "${today}T00:00:00", chapterId = 42, chapterNumber = 1f)
+        assertEquals(
+            42,
+            build(legacy = listOf(event))
+                .days
+                .single()
+                .entries
+                .single()
+                .chapterId,
+        )
     }
 }

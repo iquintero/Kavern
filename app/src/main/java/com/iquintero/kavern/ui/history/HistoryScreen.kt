@@ -61,6 +61,7 @@ import com.iquintero.kavern.data.repository.HistoryRepository
 import com.iquintero.kavern.ui.common.LoadingIndicator
 import com.iquintero.kavern.ui.common.LocalSession
 import com.iquintero.kavern.ui.common.ServerConnectionIndicator
+import com.iquintero.kavern.ui.common.chapterCoverUrl
 import com.iquintero.kavern.ui.common.rememberServerConnection
 import com.iquintero.kavern.ui.common.seriesCoverUrl
 import com.iquintero.kavern.ui.theme.LocalEinkMode
@@ -352,7 +353,8 @@ private fun HistoryRow(
     entry: HistoryEntry,
     config: KavitaConfig,
 ) {
-    val cover = entry.seriesId?.let { seriesCoverUrl(config, it) }
+    // The book that was read has its own cover; the series' is for when the server did not say which it was.
+    val cover = entry.chapterId?.let { chapterCoverUrl(config, it) } ?: entry.seriesId?.let { seriesCoverUrl(config, it) }
     val timeFormat = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
     Row(
         modifier = Modifier.fillMaxWidth(),
