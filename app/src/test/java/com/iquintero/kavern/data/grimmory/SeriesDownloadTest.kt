@@ -1,0 +1,45 @@
+package com.iquintero.kavern.data.grimmory
+
+import com.iquintero.kavern.domain.model.DownloadState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SeriesDownloadTest {
+    private fun book(
+        id: Int,
+        type: String = "EPUB",
+    ) = GrimmoryBook(id, "Book $id", emptyList(), "Saga", id.toFloat(), 1, null, null, 0f, type)
+
+    private val books = listOf(book(1), book(2), book(3), book(4, "PDF"))
+
+    @Test
+    fun `a series is complete only when every book is on the device`() {
+        val some = SeriesDownload.of(books, mapOf(1 to DownloadState.Complete, 2 to DownloadState.Partial))
+        assertEquals(SeriesDownload(books = 4, downloaded = 1, downloading = 1), some)
+        assertFalse(some.complete)
+        assertTrue(some.busy)
+        assertTrue(some.any)
+        assertTrue(SeriesDownload.of(books, books.associate { it.id to DownloadState.Complete }).complete)
+    }
+
+    @Test
+    fun `an empty series is neither complete nor holding anything`() {
+        val none = SeriesDownload.of(emptyList(), emptyMap())
+        assertFalse(none.complete)
+        assertFalse(none.any)
+    }
+
+    @Test
+    fun `only books that are not held are queued, in reading order, and books the app cannot read are left out`() {
+        val states = mapOf(1 to DownloadState.Complete, 2 to DownloadState.Partial)
+        assertEquals(listOf(3), SeriesDownload.toQueue(books, states, failed = emptySet()).map { it.id })
+    }
+
+    @Test
+    fun `a book whose download failed is queued again`() {
+        val states = mapOf(2 to DownloadState.Partial)
+        assertEquals(listOf(1, 2, 3), SeriesDownload.toQueue(books, states, failed = setOf(2)).map { it.id })
+    }
+}

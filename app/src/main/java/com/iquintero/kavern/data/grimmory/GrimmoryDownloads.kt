@@ -1,6 +1,7 @@
 package com.iquintero.kavern.data.grimmory
 
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.download.DownloadManagerV2
 import com.iquintero.kavern.data.download.DownloadRequestV2
 import com.iquintero.kavern.data.download.DownloadStorageManager
@@ -12,6 +13,7 @@ import com.iquintero.kavern.domain.model.DownloadJobType
 import com.iquintero.kavern.domain.model.DownloadState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** What is known of one book's download. */
@@ -87,6 +89,27 @@ internal class GrimmoryDownloads(
                 pageCount = pages,
             ),
         )
+    }
+
+    /**
+     * Queues every book of [books] that is not yet on the device. [partsOf] says how many parts a book is fetched in, and is null
+     * for one the server cannot read; that one is skipped and the others still go on.
+     */
+    suspend fun downloadAll(
+        books: List<GrimmoryBook>,
+        partsOf: suspend (GrimmoryBook) -> Int?,
+    ): SeriesQueued {
+        val held = entries.first()
+        val wanted = SeriesDownload.toQueue(books, held.associate { it.bookId to it.state }, held.filter { it.failed }.map { it.bookId }.toSet())
+        var queued = 0
+        wanted.forEach { book ->
+            val parts = runCatchingCancellable { partsOf(book) }.getOrNull()
+            if (parts != null) {
+                download(book.id, parts)
+                queued++
+            }
+        }
+        return SeriesQueued(queued, skipped = wanted.size - queued + books.count { it.format != GrimmoryBook.FORMAT_EPUB })
     }
 
     /** Deletes what was downloaded of [bookId], and stops any download of it. */
