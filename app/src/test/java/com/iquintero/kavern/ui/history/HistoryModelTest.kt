@@ -21,6 +21,7 @@ class HistoryModelTest {
         name: String = "Dracula",
         chapters: List<String> = listOf("Ch 1"),
         chapterIds: List<Int?> = emptyList(),
+        format: Int? = null,
         seconds: Int = 600,
         pages: Int = 3,
     ): ReadingHistorySessionDto {
@@ -32,6 +33,7 @@ class HistoryModelTest {
             localDate = "${date}T00:00:00",
             seriesId = seriesId,
             seriesName = name,
+            seriesFormat = format,
             chapters = chapters.mapIndexed { i, label -> ReadingHistoryChapterDto(chapterId = chapterIds.getOrNull(i), label = label) },
             pagesRead = pages,
             durationSeconds = seconds,
@@ -203,6 +205,46 @@ class HistoryModelTest {
                 .entries
                 .single()
                 .chapterId,
+        )
+    }
+
+    @Test
+    fun `the pages of an EPUB are called chapters, as everywhere else in the app`() {
+        val view = build(session(format = 3))
+        assertEquals(
+            true,
+            view.days
+                .single()
+                .entries
+                .single()
+                .pagesAreChapters,
+        )
+        assertEquals(true, view.summary.pagesAreChapters)
+    }
+
+    @Test
+    fun `the pages of a comic stay pages, and one comic among books makes the total pages`() {
+        val comic =
+            build(session(format = 1))
+                .days
+                .single()
+                .entries
+                .single()
+        assertEquals(false, comic.pagesAreChapters)
+        val mixed = build(session(format = 3), session(seriesId = 2, name = "Saga", format = 1))
+        assertEquals(false, mixed.summary.pagesAreChapters)
+    }
+
+    @Test
+    fun `a server that does not say how a series is stored keeps pages`() {
+        assertEquals(
+            false,
+            build(session())
+                .days
+                .single()
+                .entries
+                .single()
+                .pagesAreChapters,
         )
     }
 }

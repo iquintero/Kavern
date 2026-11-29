@@ -266,7 +266,9 @@ private fun SummaryCard(view: HistoryView) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 summary.seconds?.let { Stat(stringResource(R.string.history_stat_time), durationText(it)) }
-                summary.pages?.let { Stat(stringResource(R.string.history_stat_pages), it.toString()) }
+                summary.pages?.let {
+                    Stat(stringResource(if (summary.pagesAreChapters) R.string.history_stat_chapters else R.string.history_stat_pages), it.toString())
+                }
                 Stat(stringResource(R.string.history_stat_books), summary.books.toString())
                 Stat(stringResource(R.string.history_stat_streak), summary.streak.toString())
             }
@@ -425,7 +427,9 @@ private fun entryDetails(entry: HistoryEntry): String {
             else -> "${chapterText(context, entry.firstChapter)} – ${chapterText(context, entry.lastChapter.orEmpty())}"
         }
     val pages =
-        entry.pages?.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.history_pages, it, it) }
+        entry.pages?.takeIf { it > 0 }?.let {
+            context.resources.getQuantityString(if (entry.pagesAreChapters) R.plurals.history_chapters else R.plurals.history_pages, it, it)
+        }
     return listOfNotNull(chapters, entry.seconds?.takeIf { it > 0 }?.let { durationText(context, it) }, pages).joinToString(" · ")
 }
 

@@ -9,6 +9,8 @@ data class ReadingHistorySessionDto(
     val localDate: String? = null,
     val seriesId: Int? = null,
     val seriesName: String? = null,
+    /** How the series is stored (the id of [com.iquintero.kavern.domain.model.Format]), which says what its pages are. */
+    val seriesFormat: Int? = null,
     val chapters: List<ReadingHistoryChapterDto>? = null,
     val pagesRead: Int? = null,
     /** Servers that measure reading as a share of the book rather than in pages report this instead of [pagesRead]. */

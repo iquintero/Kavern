@@ -544,6 +544,7 @@
     <string name="history_period_empty">Nothing read in this period.</string>
     <string name="history_stat_time">Time read</string>
     <string name="history_stat_pages">Pages</string>
+    <string name="history_stat_chapters">Chapters</string>
     <string name="history_stat_books">Books</string>
     <string name="history_stat_streak">Day streak</string>
     <string name="history_duration_min">%1$d min</string>
@@ -551,6 +552,10 @@
     <string name="history_duration_h_min">%1$d h %2$d min</string>
     <string name="history_chart_description">Minutes read each day for the last %1$d days</string>
     <string name="history_load_earlier">Show earlier history</string>
+    <plurals name="history_chapters">
+        <item quantity="one">%d chapter</item>
+        <item quantity="other">%d chapters</item>
+    </plurals>
     <plurals name="history_pages">
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>

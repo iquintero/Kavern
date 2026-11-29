@@ -2,6 +2,7 @@ package com.iquintero.kavern.ui.history
 
 import com.iquintero.kavern.data.api.dto.ReadHistoryEventDto
 import com.iquintero.kavern.data.api.dto.ReadingHistorySessionDto
+import com.iquintero.kavern.domain.model.Format
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -33,6 +34,8 @@ internal data class HistoryEntry(
     val seconds: Int?,
     /** Null on servers that do not report pages. */
     val pages: Int?,
+    /** Whether the book is an EPUB, whose "pages" are its parts, which the reader and the rest of the app call chapters. */
+    val pagesAreChapters: Boolean,
     /** When the book was last read that day, in the device's time zone. */
     val lastReadAt: LocalTime?,
 )
@@ -47,6 +50,8 @@ internal data class HistoryDay(
 internal data class HistorySummary(
     val seconds: Int?,
     val pages: Int?,
+    /** Whether all the pages counted are of EPUBs, so that they are chapters. */
+    val pagesAreChapters: Boolean,
     val books: Int,
     val activeDays: Int,
     /** Consecutive days of reading up to today, or up to yesterday while today has none yet. */
@@ -75,6 +80,7 @@ private data class Reading(
     val date: LocalDate?,
     val seriesId: Int?,
     val seriesName: String,
+    val format: Format?,
     val chapterLabels: List<String>,
     val chapterIds: List<Int>,
     val seconds: Int?,
@@ -137,6 +143,7 @@ private fun List<Reading>.toEntries(zone: ZoneId): List<HistoryEntry> =
                 chapterId = ordered.flatMap { it.chapterIds }.lastOrNull(),
                 seconds = seconds,
                 pages = pages,
+                pagesAreChapters = group.all { it.format == Format.Epub },
                 lastReadAt =
                     ordered
                         .lastOrNull()
@@ -155,6 +162,7 @@ private fun summarise(
     return HistorySummary(
         seconds = active.mapNotNull { it.seconds }.takeIf { it.isNotEmpty() }?.sum(),
         pages = active.mapNotNull { it.pages }.takeIf { it.isNotEmpty() }?.sum(),
+        pagesAreChapters = active.all { it.format == Format.Epub },
         books = active.map { it.seriesId ?: it.seriesName }.distinct().size,
         activeDays = active.mapNotNull { it.date }.distinct().size,
         streak = streak(all.filter { it.didAnything() }.mapNotNull { it.date }.toSet(), today),
@@ -199,6 +207,7 @@ private fun ReadingHistorySessionDto.toReading(zone: ZoneId): Reading {
         date = localDate?.take(DATE_LENGTH)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: ended?.atZone(zone)?.toLocalDate(),
         seriesId = seriesId,
         seriesName = seriesName.orEmpty(),
+        format = Format.fromId(seriesFormat),
         chapterLabels = chapters.orEmpty().mapNotNull { it.label?.takeIf { label -> label.isNotBlank() } },
         chapterIds = chapters.orEmpty().mapNotNull { it.chapterId },
         seconds = (durationSeconds ?: 0).coerceAtLeast(0),
@@ -215,6 +224,7 @@ private fun ReadHistoryEventDto.toReading(zone: ZoneId): Reading {
         date = raw?.take(DATE_LENGTH)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: instant?.atZone(zone)?.toLocalDate(),
         seriesId = seriesId,
         seriesName = seriesName.orEmpty(),
+        format = null,
         chapterIds = listOfNotNull(chapterId),
         chapterLabels = listOfNotNull(chapterNumber?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() }),
         seconds = null,
