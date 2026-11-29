@@ -71,6 +71,17 @@ class SeriesRepositoryImpl internal constructor(
         }
     }
 
+    override suspend fun getContinueChapterId(seriesId: Int): Int? {
+        val config = configFlow.first()
+        if (!config.isConfigured || !connectivity.canUseServer()) return null
+        val response = apis.createAuthenticated(config).getContinuePoint(seriesId)
+        return response
+            .body()
+            ?.takeIf { response.isSuccessful }
+            ?.id
+            ?.takeIf { it > 0 }
+    }
+
     override suspend fun getOnDeckSeries(
         pageNumber: Int,
         pageSize: Int,

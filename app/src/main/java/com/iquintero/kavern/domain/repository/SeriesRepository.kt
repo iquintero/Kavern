@@ -11,6 +11,9 @@ interface SeriesRepository {
         prefetchThumbnails: Boolean = true,
     ): List<Series>
 
+    /** The book to read next in a series, which is the one being read when one is, or null when the server cannot say. */
+    suspend fun getContinueChapterId(seriesId: Int): Int?
+
     suspend fun getOnDeckSeries(
         pageNumber: Int,
         pageSize: Int,

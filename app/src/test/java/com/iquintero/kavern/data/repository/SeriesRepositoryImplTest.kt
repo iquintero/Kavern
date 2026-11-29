@@ -104,6 +104,23 @@ class SeriesRepositoryImplTest {
         assertOffline(repository.list())
     }
 
+    @Test
+    fun `the book to read next in a series is the one the server names as the continue point`() {
+        val kavita = LocalHttpServer { 200 to """{"id":77,"title":"Golden Son"}""" }.also { servers += it }
+        assertEquals(77, runBlocking { repository(kavita.url).getContinueChapterId(5) })
+        assertEquals("seriesId=5", kavita.seen.single().query)
+    }
+
+    @Test
+    fun `no book is named when the server cannot say or cannot be used`() {
+        val failing = LocalHttpServer { 404 to "" }.also { servers += it }
+        assertEquals(null, runBlocking { repository(failing.url).getContinueChapterId(5) })
+        val kavita = server()
+        network.value = networkStatus(online = false)
+        assertEquals(null, runBlocking { repository(kavita.url).getContinueChapterId(5) })
+        assertTrue(kavita.seen.isEmpty())
+    }
+
     private fun assertOffline(result: Result<List<*>>) {
         val error = result.exceptionOrNull()
         assertTrue("expected the offline error, got $error", error is IOException && error.message == "Offline")

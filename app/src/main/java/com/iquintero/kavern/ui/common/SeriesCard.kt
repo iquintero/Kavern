@@ -82,8 +82,10 @@ fun SeriesCoverCard(
     showDownloadBadges: Boolean,
     onOpenSeries: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** The cover of a book in the series to show in place of the series' own, e.g. the one being read. */
+    chapterId: Int? = null,
 ) {
-    val imageUrl = seriesCoverUrl(config, series.id)
+    val imageUrl = chapterId?.let { chapterCoverUrl(config, it) } ?: seriesCoverUrl(config, series.id)
     // Without the server only downloaded series can be opened, so fade out the rest.
     val unavailable = rememberServerConnection().isUnavailable && downloadState == DownloadState.None
     val coverAlpha = if (unavailable) UNAVAILABLE_ALPHA else 1f

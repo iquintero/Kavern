@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.iquintero.kavern.core.logging.LoggingManager
 import com.iquintero.kavern.core.network.ServerConnectivity
+import com.iquintero.kavern.core.util.runCatchingCancellable
 import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.cache.LibraryV2CacheKeys
 import com.iquintero.kavern.domain.model.DownloadState
@@ -18,6 +19,7 @@ import com.iquintero.kavern.ui.common.resolveSeriesDownloadStates
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +32,8 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
     val downloadStates: Map<Int, DownloadState> = emptyMap(),
+    /** For a series being read, the book to read next in it, whose cover shows what is being read better than the series' does. */
+    val bookCovers: Map<Int, Int> = emptyMap(),
 )
 
 class HomeViewModel(
@@ -77,6 +81,7 @@ class HomeViewModel(
                 cacheManager.cacheLibraryV2SeriesList(LibraryV2CacheKeys.HOME_RECENTLY_ADDED, "", recentlyAdded)
                 showSections(onDeck, wantToRead, recentlyAdded)
                 _state.update { it.copy(isLoading = false) }
+                showBookCovers()
             }
     }
 
@@ -106,6 +111,18 @@ class HomeViewModel(
         val sections = buildHomeSections(onDeck, wantToRead, recentlyAdded)
         _state.update { it.copy(sections = sections) }
         updateDownloadStates()
+    }
+
+    /** Looks up the book being read in each started series, a few at a time; a series whose book is not found keeps its own cover. */
+    private suspend fun showBookCovers() {
+        val started = _state.value.sections.let { listOfNotNull(it.resume) + it.inProgress }
+        val covers =
+            coroutineScope {
+                started
+                    .map { series -> async { series.id to runCatchingCancellable { seriesRepository.getContinueChapterId(series.id) }.getOrNull() } }
+                    .awaitAll()
+            }
+        _state.update { state -> state.copy(bookCovers = covers.mapNotNull { (seriesId, chapterId) -> chapterId?.let { seriesId to it } }.toMap()) }
     }
 
     private fun observeDownloadStates() {

@@ -63,6 +63,7 @@ import com.iquintero.kavern.ui.common.SeriesCoverCard
 import com.iquintero.kavern.ui.common.ServerConnectionIndicator
 import com.iquintero.kavern.ui.common.ShimmerBox
 import com.iquintero.kavern.ui.common.StrongProgressBar
+import com.iquintero.kavern.ui.common.chapterCoverUrl
 import com.iquintero.kavern.ui.common.pageScroller
 import com.iquintero.kavern.ui.common.rememberServerConnection
 import com.iquintero.kavern.ui.common.rememberShimmerProgress
@@ -137,14 +138,15 @@ fun HomeScreen(
                                 ResumeCard(
                                     series = series,
                                     config = config,
+                                    chapterId = uiState.bookCovers[series.id],
                                     downloadState = uiState.downloadStates[series.id] ?: DownloadState.None,
                                     onOpenSeries = onOpenSeries,
                                 )
                             }
                         }
-                        seriesRow(R.string.home_in_progress, sections.inProgress, config, uiState.downloadStates, showDownloadBadges, onOpenSeries)
-                        seriesRow(R.string.home_want_to_read, sections.wantToRead, config, uiState.downloadStates, showDownloadBadges, onOpenSeries)
-                        seriesRow(R.string.home_recently_added, sections.recentlyAdded, config, uiState.downloadStates, showDownloadBadges, onOpenSeries)
+                        seriesRow(R.string.home_in_progress, sections.inProgress, config, uiState.bookCovers, uiState.downloadStates, showDownloadBadges, onOpenSeries)
+                        seriesRow(R.string.home_want_to_read, sections.wantToRead, config, uiState.bookCovers, uiState.downloadStates, showDownloadBadges, onOpenSeries)
+                        seriesRow(R.string.home_recently_added, sections.recentlyAdded, config, uiState.bookCovers, uiState.downloadStates, showDownloadBadges, onOpenSeries)
                     }
                 }
         }
@@ -155,6 +157,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.seriesRow(
     titleRes: Int,
     series: List<Series>,
     config: KavitaConfig,
+    bookCovers: Map<Int, Int>,
     downloadStates: Map<Int, DownloadState>,
     showDownloadBadges: Boolean,
     onOpenSeries: (Int) -> Unit,
@@ -177,6 +180,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.seriesRow(
                         SeriesCoverCard(
                             series = item,
                             config = config,
+                            chapterId = bookCovers[item.id],
                             downloadState = downloadStates[item.id] ?: DownloadState.None,
                             showDownloadBadges = showDownloadBadges,
                             onOpenSeries = onOpenSeries,
@@ -193,6 +197,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.seriesRow(
 private fun ResumeCard(
     series: Series,
     config: KavitaConfig,
+    chapterId: Int?,
     downloadState: DownloadState,
     onOpenSeries: (Int) -> Unit,
 ) {
@@ -220,7 +225,7 @@ private fun ResumeCard(
                     model =
                         ImageRequest
                             .Builder(LocalContext.current)
-                            .data(seriesCoverUrl(config, series.id))
+                            .data(chapterId?.let { chapterCoverUrl(config, it) } ?: seriesCoverUrl(config, series.id))
                             .build(),
                     contentDescription = null,
                     modifier =
