@@ -19,12 +19,12 @@ android {
         applicationId = "com.iquintero.kavern"
         minSdk = 28
         targetSdk = 36
-        versionCode = 15
+        versionCode = 16
 
         // Allow CI to override version/channel (falls back to local defaults).
         val versionNameOverride = project.findProperty("versionNameOverride") as? String
         val releaseChannel = project.findProperty("releaseChannel") as? String ?: "preview"
-        versionName = versionNameOverride ?: "0.2.0"
+        versionName = versionNameOverride ?: "0.2.1"
         buildConfigField("String", "RELEASE_CHANNEL", "\"$releaseChannel\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
