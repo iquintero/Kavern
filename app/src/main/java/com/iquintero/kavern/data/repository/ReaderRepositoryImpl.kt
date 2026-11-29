@@ -21,6 +21,12 @@ import com.iquintero.kavern.data.local.db.entity.LocalReaderProgressEntity
 import com.iquintero.kavern.data.mapper.toDomain
 import com.iquintero.kavern.data.mapper.toDto
 import com.iquintero.kavern.data.mapper.toEntity
+import com.iquintero.kavern.data.reader.KavitaReaderServer
+import com.iquintero.kavern.data.reader.OfflineFirstReading
+import com.iquintero.kavern.data.reader.PageNotDownloadedException
+import com.iquintero.kavern.data.reader.ReaderDownloads
+import com.iquintero.kavern.data.reader.WorkerProgressSyncScheduler
+import com.iquintero.kavern.data.reader.downloadedPage
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.ReaderBookInfo
 import com.iquintero.kavern.domain.model.ReaderChapterNav
@@ -98,79 +104,30 @@ class ReaderRepositoryImpl(
     private val cachedSeriesName: suspend (Int) -> String? = { null },
 ) : ReaderRepository {
     private val archiveEntryCache = mutableMapOf<String, List<String>>()
-    private val tocCache = mutableMapOf<Int, List<ReaderTocItem>>()
     private val downloadStorageManager = DownloadStorageManager(context, appPreferences)
+    private val reading =
+        OfflineFirstReading(
+            server = KavitaReaderServer(::apiOrThrow),
+            downloads =
+                object : ReaderDownloads {
+                    override suspend fun page(
+                        chapterId: Int,
+                        page: Int,
+                    ) = downloadStorageManager.downloadedPage(downloadV2Dao?.getDownloadedPageForChapter(chapterId, page))
 
-    class PageNotDownloadedException(
-        message: String,
-    ) : IOException(message)
+                    override suspend fun bookInfo(chapterId: Int) = getOfflineBookInfo(chapterId)
+                },
+            readerDao = readerDao,
+            connectivity = connectivity,
+            scheduler = WorkerProgressSyncScheduler(context, appPreferences, network),
+            preferOfflinePages = { appPreferences.preferOfflinePagesFlow.first() },
+            isActiveSession = appPreferences::isActiveSession,
+        )
 
     override suspend fun getPageResult(
         chapterId: Int,
         page: Int,
-    ): ReaderPageResult {
-        val preferOffline = appPreferences.preferOfflinePagesFlow.first()
-        val downloadedV2 = downloadV2Dao?.getDownloadedPageForChapter(chapterId, page)
-
-        suspend fun downloadedPage(): ReaderPageResult? {
-            val item = downloadedV2 ?: return null
-            val path = item.localPath ?: return null
-            val html = readDownloadedHtml(path) ?: return null
-            val assets =
-                try {
-                    downloadStorageManager.epubAssetPaths(item, path)
-                } catch (_: IOException) {
-                    emptySet()
-                } catch (_: SecurityException) {
-                    emptySet()
-                }
-            return ReaderPageResult(html, true, assets)
-        }
-
-        val cached = readerDao.getPage(chapterId, page)?.html
-
-        if (!isOnlineAllowed()) {
-            // Without the server: a downloaded copy, else the text of a page that was read before (images need the server).
-            return downloadedPage()
-                ?: cached?.let { ReaderPageResult(it, false) }
-                ?: throw PageNotDownloadedException("Page not downloaded for offline reading")
-        }
-
-        // A copy on the device is used at once while the server has not been heard from, instead of waiting to find out.
-        if (preferOffline || !connectivity.isConfirmed()) downloadedPage()?.let { return it }
-
-        val apiHtml =
-            try {
-                val api = apiOrThrow()
-                val resp = connectivity.askServer { api.getBookPage(chapterId, page) } ?: throw IOException("The server did not answer")
-                if (!resp.isSuccessful) {
-                    throw Exception("Error loading page: HTTP ${resp.code()} ${resp.message()}")
-                }
-                val body = resp.body() ?: throw Exception("Empty page body")
-                readerDao.upsertPage(
-                    CachedPageEntity(
-                        chapterId = chapterId,
-                        page = page,
-                        html = body,
-                        updatedAt = System.currentTimeMillis(),
-                    ),
-                )
-                body
-            } catch (io: IOException) {
-                if (!preferOffline) downloadedPage()?.let { return it }
-                if (cached != null) return ReaderPageResult(cached, false)
-                if (!isOnlineAllowed()) throw PageNotDownloadedException("Page not downloaded for offline reading")
-                throw io
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                if (!preferOffline) downloadedPage()?.let { return it }
-                if (cached != null) return ReaderPageResult(cached, false)
-                throw e
-            }
-
-        return ReaderPageResult(apiHtml, false)
-    }
+    ): ReaderPageResult = reading.pageResult(chapterId, page)
 
     override suspend fun getImageResult(
         chapterId: Int,
@@ -195,7 +152,7 @@ class ReaderRepositoryImpl(
             }
         }
         if (!isOnlineAllowed()) {
-            throw PageNotDownloadedException("Page not downloaded for offline reading")
+            throw PageNotDownloadedException()
         }
         val config = appPreferences.kavitaConfigFlow.first()
         if (!config.isConfigured) {
@@ -234,89 +191,20 @@ class ReaderRepositoryImpl(
         return false
     }
 
-    override suspend fun getProgress(chapterId: Int): ReaderProgress? {
-        val local = readerDao.getLocalProgress(chapterId)?.toDomain()
-        if (!isOnlineAllowed()) return local
-
-        val api =
-            try {
-                apiOrThrow()
-            } catch (_: IOException) {
-                return local
-            }
-
-        val remoteResponse =
-            runCatchingCancellable {
-                connectivity.askServer { api.getReaderProgress(chapterId) }
-            }.getOrNull()
-        // No answer in time: what is on the device is used, and the sync sends it when the server is back.
-        if (remoteResponse == null && local != null) return local
-        val remote = if (remoteResponse?.isSuccessful == true) remoteResponse.body()?.toDomain() else null
-
-        val latest =
-            when {
-                remote == null -> {
-                    local?.let { runCatchingCancellable { api.setReaderProgress(it.toDto()) } }
-                    local
-                }
-                local == null -> remote
-                local.lastModifiedUtcMillis > remote.lastModifiedUtcMillis -> {
-                    // push local to server
-                    runCatchingCancellable { api.setReaderProgress(local.toDto()) }
-                    local
-                }
-                else -> remote
-            }
-
-        latest?.let { readerDao.upsertLocalProgress(it.toEntity()) }
-        return latest
-    }
+    override suspend fun getProgress(chapterId: Int): ReaderProgress? = reading.progress(chapterId)
 
     override suspend fun setProgress(
         progress: ReaderProgress,
         totalPages: Int?,
     ) {
-        val progressWithTs =
-            if (progress.lastModifiedUtcMillis == 0L) {
-                progress.copy(lastModifiedUtcMillis = System.currentTimeMillis())
-            } else {
-                progress
-            }
-
-        if (!isOnlineAllowed()) {
-            readerDao.upsertLocalProgress(progressWithTs.toEntity())
-            ProgressSyncWorker.enqueue(context, appPreferences.profile, network)
-            return
-        }
-
-        val result = sendProgress(progressWithTs)
-        if (result == ProgressUploadResult.Sent) {
-            // The server has it, so no copy is kept waiting; a newer one stored meanwhile stays.
-            readerDao.getLocalProgress(progressWithTs.chapterId)?.let {
-                if (it.lastModifiedUtc <= progressWithTs.lastModifiedUtcMillis) readerDao.clearLocalProgress(it.chapterId)
-            }
-        } else {
-            readerDao.upsertLocalProgress(progressWithTs.toEntity())
-        }
-        if (result == ProgressUploadResult.RetryableFailure) {
-            // The current worker may already have read its batch.
-            ProgressSyncWorker.enqueue(context, appPreferences.profile, network, followUp = true)
-        }
-
-        maybeDeleteAfterCompletion(progressWithTs, totalPages)
-        maybeDeleteAfterSlidingWindow(progressWithTs)
+        val sent = reading.setProgress(progress)
+        if (sent == null) return
+        val stamped = if (progress.lastModifiedUtcMillis == 0L) progress.copy(lastModifiedUtcMillis = System.currentTimeMillis()) else progress
+        maybeDeleteAfterCompletion(stamped, totalPages)
+        maybeDeleteAfterSlidingWindow(stamped)
     }
 
-    override suspend fun saveProgressLocally(progress: ReaderProgress) {
-        val progressWithTs =
-            if (progress.lastModifiedUtcMillis == 0L) {
-                progress.copy(lastModifiedUtcMillis = System.currentTimeMillis())
-            } else {
-                progress
-            }
-        readerDao.upsertLocalProgress(progressWithTs.toEntity())
-        ProgressSyncWorker.enqueue(context, appPreferences.profile, network)
-    }
+    override suspend fun saveProgressLocally(progress: ReaderProgress) = reading.saveProgressLocally(progress)
 
     /** Kavita builds reading sessions itself from the progress it is sent, so there is nothing to record or upload here. */
     override suspend fun uploadReadingSessions() = Unit
@@ -463,144 +351,23 @@ class ReaderRepositoryImpl(
         seriesId: Int,
         volumeId: Int,
         currentChapterId: Int,
-    ): ReaderChapterNav? {
-        return runCatchingCancellable {
-            val api = apiOrThrow()
-            val resp = connectivity.askServer { api.getNextChapter(seriesId, volumeId, currentChapterId) } ?: return@runCatchingCancellable null
-            if (!resp.isSuccessful) return@runCatchingCancellable null
-            val id = resp.body() ?: return@runCatchingCancellable null
-            ReaderChapterNav(seriesId = seriesId, volumeId = volumeId, chapterId = id)
-        }.getOrNull()
-    }
+    ): ReaderChapterNav? = reading.neighbour(seriesId, volumeId, currentChapterId, 1)
 
     override suspend fun getPreviousChapter(
         seriesId: Int,
         volumeId: Int,
         currentChapterId: Int,
-    ): ReaderChapterNav? {
-        return runCatchingCancellable {
-            val api = apiOrThrow()
-            val resp = connectivity.askServer { api.getPreviousChapter(seriesId, volumeId, currentChapterId) } ?: return@runCatchingCancellable null
-            if (!resp.isSuccessful) return@runCatchingCancellable null
-            val id = resp.body() ?: return@runCatchingCancellable null
-            ReaderChapterNav(seriesId = seriesId, volumeId = volumeId, chapterId = id)
-        }.getOrNull()
-    }
+    ): ReaderChapterNav? = reading.neighbour(seriesId, volumeId, currentChapterId, -1)
 
-    override suspend fun getContinuePoint(seriesId: Int): ReaderChapterNav? =
-        runCatchingCancellable {
-            val api = apiOrThrow()
-            val resp = connectivity.askServer { api.getContinuePoint(seriesId) } ?: return@runCatchingCancellable null
-            if (!resp.isSuccessful) return@runCatchingCancellable null
-            val chapter = resp.body() ?: return@runCatchingCancellable null
-            ReaderChapterNav(
-                seriesId = seriesId,
-                volumeId = chapter.volumeId,
-                chapterId = chapter.id,
-                pagesRead = chapter.pagesRead,
-            )
-        }.getOrNull()
+    override suspend fun getContinuePoint(seriesId: Int): ReaderChapterNav? = reading.continuePoint(seriesId)
 
-    override suspend fun getBookInfo(chapterId: Int): ReaderBookInfo? =
-        runCatchingCancellable {
-            if (!isOnlineAllowed()) return@runCatchingCancellable getOfflineBookInfo(chapterId)
-            val api = apiOrThrow()
-            val resp = connectivity.askServer { api.getBookInfo(chapterId) } ?: return@runCatchingCancellable null
-            if (!resp.isSuccessful) return@runCatchingCancellable null
-            val info = resp.body()?.toDomain() ?: return@runCatchingCancellable null
-            if (!info.pageTitle.isNullOrBlank()) {
-                info
-            } else {
-                info.copy(chapterNumber = resolveChapterNumber(api, info, chapterId))
-            }
-        }.getOrNull() ?: getOfflineBookInfo(chapterId)
+    override suspend fun getBookInfo(chapterId: Int): ReaderBookInfo? = reading.bookInfo(chapterId)
 
-    override suspend fun getLocalProgress(chapterId: Int): ReaderProgress? = readerDao.getLocalProgress(chapterId)?.toDomain()
+    override suspend fun getLocalProgress(chapterId: Int): ReaderProgress? = reading.localProgress(chapterId)
 
     override suspend fun getCachedBookInfo(chapterId: Int): ReaderBookInfo? = getOfflineBookInfo(chapterId)
 
-    override suspend fun getToc(chapterId: Int): List<ReaderTocItem> {
-        synchronized(tocCache) { tocCache[chapterId] }?.let { return it }
-        if (!isOnlineAllowed()) return emptyList()
-        val toc =
-            try {
-                val api = apiOrThrow()
-                val resp = connectivity.askServer { api.getBookChapters(chapterId) }
-                if (resp?.isSuccessful == true) resp.body().orEmpty().flatMap { flattenTocItem(it, 0) } else emptyList()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyList()
-            }
-        if (toc.isNotEmpty()) synchronized(tocCache) { tocCache[chapterId] = toc }
-        return toc
-    }
-
-    private fun flattenTocItem(
-        item: BookChapterItemDto,
-        depth: Int,
-    ): List<ReaderTocItem> {
-        val title = item.title?.trim().orEmpty()
-        val self =
-            if (title.isEmpty()) {
-                emptyList()
-            } else {
-                listOf(
-                    ReaderTocItem(
-                        title = title,
-                        page = item.page ?: 0,
-                        anchor =
-                            item.part
-                                ?.trim()
-                                ?.removePrefix("#")
-                                ?.takeIf { it.isNotEmpty() },
-                        depth = depth,
-                    ),
-                )
-            }
-        return self + item.children.orEmpty().flatMap { flattenTocItem(it, if (self.isEmpty()) depth else depth + 1) }
-    }
-
-    private suspend fun resolveChapterNumber(
-        api: com.iquintero.kavern.data.api.KavitaApi,
-        info: ReaderBookInfo,
-        chapterId: Int,
-    ): String? {
-        val volume =
-            info.volumeId?.let { volumeId ->
-                runCatchingCancellable { api.getVolumeById(volumeId) }
-                    .getOrNull()
-                    ?.takeIf { it.isSuccessful }
-                    ?.body()
-            }
-        chapterPosition(volume?.chapters, chapterId)?.let { return it }
-
-        val detail =
-            info.seriesId?.let { seriesId ->
-                runCatchingCancellable { api.getSeriesDetail(seriesId) }
-                    .getOrNull()
-                    ?.takeIf { it.isSuccessful }
-                    ?.body()
-            }
-        chapterPosition(detail?.chapters, chapterId)?.let { return it }
-        val matchingChapter =
-            buildList {
-                addAll(detail?.chapters.orEmpty())
-                addAll(detail?.storylineChapters.orEmpty())
-                addAll(detail?.specials.orEmpty())
-                detail?.volumes.orEmpty().forEach { addAll(it.chapters.orEmpty()) }
-            }.firstOrNull { it.id == chapterId }
-        return matchingChapter?.number?.takeIf { it.isNotBlank() }
-            ?: matchingChapter?.range?.takeIf { it.isNotBlank() }
-    }
-
-    private fun chapterPosition(
-        chapters: List<com.iquintero.kavern.data.api.dto.ChapterDto>?,
-        chapterId: Int,
-    ): String? {
-        val index = chapters?.indexOfFirst { it.id == chapterId } ?: -1
-        return index.takeIf { it >= 0 }?.let { (it + 1).toString() }
-    }
+    override suspend fun getToc(chapterId: Int): List<ReaderTocItem> = reading.contents(chapterId)
 
     override suspend fun markSeriesRead(seriesId: Int) {
         runCatchingCancellable {
@@ -652,103 +419,11 @@ class ReaderRepositoryImpl(
         // no-op for delete-after; sliding window is handled via progress
     }
 
-    override suspend fun syncLocalProgress(): Boolean {
-        if (!isOnlineAllowed()) return false
-        uploadReadingSessions()
-        val locals = readerDao.getAllLocalProgress()
-        if (locals.isEmpty()) return true
-        val api = apiOrThrow()
-        var needsRetry = false
-        for (localEntity in locals) {
-            if (!appPreferences.isActiveSession()) return true
-            // Once the server is found unreachable (e.g. a home server on mobile data) every further row would only
-            // wait for the same timeout, so stop and leave them for the next attempt.
-            if (!connectivity.canUseServer()) return false
-            if (!syncStoredProgress(api, localEntity)) needsRetry = true
-        }
-        return !needsRetry
-    }
+    override suspend fun syncLocalProgress(): Boolean = reading.syncLocalProgress()
 
-    /** Brings the server up to date with one stored position. False means it must be tried again later. */
-    private suspend fun syncStoredProgress(
-        api: KavitaApi,
-        localEntity: LocalReaderProgressEntity,
-    ): Boolean {
-        val local = localEntity.toDomain()
-        val remote =
-            try {
-                val resp = api.getReaderProgress(local.chapterId)
-                if (resp.isSuccessful) resp.body()?.toDomain() else null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: IOException) {
-                // Without the server's copy there is no telling whether sending would overwrite newer reading.
-                return false
-            }
-        val plan = planProgressSync(local, remote)
-        if (com.iquintero.kavern.core.logging.LoggingManager
-                .isDebugEnabled()
-        ) {
-            com.iquintero.kavern.core.logging.LoggingManager.d(
-                "KavernProgress",
-                "Sync chapter=${local.chapterId} page=${local.page} remotePage=${remote?.page} plan=$plan",
-            )
-        }
-        if (plan != ProgressSyncPlan.SendLocal) {
-            readerDao.finishProgressSync(localEntity, replacement = null)
-            return true
-        }
-        return when (sendProgress(local, api)) {
-            ProgressUploadResult.Sent -> {
-                readerDao.finishProgressSync(localEntity, replacement = null)
-                true
-            }
-            ProgressUploadResult.RetryableFailure -> false
-            ProgressUploadResult.Rejected -> {
-                com.iquintero.kavern.core.logging.LoggingManager.w(
-                    "KavernProgress",
-                    "Dropping progress the server rejected chapter=${local.chapterId} page=${local.page}",
-                )
-                readerDao.finishProgressSync(localEntity, replacement = null)
-                true
-            }
-        }
-    }
+    override suspend fun getLatestLocalProgress(seriesId: Int): ReaderProgress? = reading.latestLocalProgress(seriesId)
 
-    override suspend fun getLatestLocalProgress(seriesId: Int): ReaderProgress? {
-        val locals = runCatchingCancellable { readerDao.getAllLocalProgress() }.getOrDefault(emptyList())
-        val latest =
-            locals
-                .filter { it.seriesId == seriesId }
-                .maxByOrNull { it.lastModifiedUtc }
-        return latest?.toDomain()
-    }
-
-    override suspend fun getLatestLocalProgressForChapters(chapterIds: Set<Int>): ReaderProgress? {
-        if (chapterIds.isEmpty()) return null
-        val locals = runCatchingCancellable { readerDao.getAllLocalProgress() }.getOrDefault(emptyList())
-        val latest =
-            locals
-                .filter { it.chapterId in chapterIds }
-                .maxByOrNull { it.lastModifiedUtc }
-        return latest?.toDomain()
-    }
-
-    private suspend fun sendProgress(
-        progress: ReaderProgress,
-        api: KavitaApi? = null,
-    ): ProgressUploadResult =
-        try {
-            val response = (api ?: apiOrThrow()).setReaderProgress(progress.toDto())
-            response.errorBody()?.close()
-            classifyProgressStatus(response.code())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: IOException) {
-            ProgressUploadResult.RetryableFailure
-        } catch (_: Exception) {
-            ProgressUploadResult.Rejected
-        }
+    override suspend fun getLatestLocalProgressForChapters(chapterIds: Set<Int>): ReaderProgress? = reading.latestLocalProgressForChapters(chapterIds)
 
     private suspend fun apiOrThrow(): KavitaApi {
         val config = appPreferences.kavitaConfigFlow.first()
@@ -757,8 +432,6 @@ class ReaderRepositoryImpl(
 
         return apis.createAuthenticated(config)
     }
-
-    private suspend fun readDownloadedHtml(path: String): String? = downloadStorageManager.readText(path)
 
     private suspend fun isPathPresent(path: String): Boolean = downloadStorageManager.exists(path)
 
