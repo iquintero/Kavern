@@ -64,6 +64,16 @@ internal fun percentAt(
 internal class ReadingSessionRecorder(
     private val dao: ReaderDao,
 ) {
+    /**
+     * Notes where a book was opened, so that the reading that follows is measured from there and not from wherever the first
+     * progress report happens to find the reader. A book opened soon after it was last read goes on with that session.
+     */
+    suspend fun begin(point: ReadingPoint) {
+        val open = dao.latestOpenReadingSession(point.bookId)
+        if (open != null && point.atMs - open.endMs in 0..SESSION_GAP_MS) return
+        dao.insertReadingSession(sessionAfter(null, point))
+    }
+
     suspend fun record(point: ReadingPoint) {
         val open = dao.latestOpenReadingSession(point.bookId)
         val session = sessionAfter(open, point)

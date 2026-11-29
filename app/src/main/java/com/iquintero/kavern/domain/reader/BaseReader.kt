@@ -37,6 +37,12 @@ interface BaseReader {
 
     suspend fun saveProgressLocally(progress: ReaderProgress)
 
+    /** The book has been opened at [progress]; nothing is sent, but later reading is measured from here. */
+    suspend fun noteOpened(
+        progress: ReaderProgress,
+        totalPages: Int? = null,
+    ) = Unit
+
     suspend fun getTimeLeft(
         seriesId: Int,
         chapterId: Int,

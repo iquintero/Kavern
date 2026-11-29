@@ -51,6 +51,11 @@ class EpubReader(
         readerRepository.saveProgressLocally(progress)
     }
 
+    override suspend fun noteOpened(
+        progress: ReaderProgress,
+        totalPages: Int?,
+    ) = readerRepository.noteOpened(progress, totalPages)
+
     override suspend fun getTimeLeft(
         seriesId: Int,
         chapterId: Int,

@@ -12,6 +12,8 @@ internal class GrimmoryEpub(
     val spine: List<String>,
     /** Entries with a label, an href into the spine and children. */
     val contents: List<Json>,
+    /** How big each spine file is, in the order of [spine]; empty when the server did not say. */
+    val sizes: List<Long> = emptyList(),
 ) {
     /** The index of the spine file that [href] points into (an anchor is ignored), or -1. */
     fun pageOf(href: String): Int {
@@ -28,6 +30,9 @@ internal class GrimmoryEpubs(
 
     fun of(bookId: Int): GrimmoryEpub = epubs.getOrPut(bookId) { load(bookId) }
 
+    /** The structure of the book if it has been read already in this run, without asking the server. */
+    fun known(bookId: Int): GrimmoryEpub? = epubs[bookId]
+
     /** The spine of [book] when it is an EPUB, else nothing to read. */
     fun spineOf(book: GrimmoryBook): List<String> = if (book.format == GrimmoryBook.FORMAT_EPUB) of(book.id).spine else emptyList()
 
@@ -42,9 +47,11 @@ internal class GrimmoryEpubs(
     private fun load(bookId: Int): GrimmoryEpub {
         val info = client.getObject("api/v1/epub/$bookId/info")
         val root = info.str("rootPath").orEmpty().trim('/')
-        val spine = info.objects("spine").mapNotNull { it.str("href") }.map { if (root.isEmpty() || it.startsWith("$root/")) it else "$root/$it" }
+        val rooted = { href: String -> if (root.isEmpty() || href.startsWith("$root/")) href else "$root/$href" }
+        val spine = info.objects("spine").mapNotNull { it.str("href") }.map(rooted)
+        val sizeOf = info.objects("manifest").mapNotNull { item -> item.str("href")?.let { rooted(it) to (item.num("size")?.toLong() ?: 0L) } }.toMap()
         // Grimmory's own table of contents repeats the book title for every entry, so the book's own is read.
-        return GrimmoryEpub(spine, readContents(bookId, info) ?: info.obj("toc")?.objects("children").orEmpty())
+        return GrimmoryEpub(spine, readContents(bookId, info) ?: info.obj("toc")?.objects("children").orEmpty(), spine.map { sizeOf[it] ?: 0L })
     }
 
     /** The EPUB's real table of contents, from its nav document (EPUB 3) or NCX (EPUB 2). */

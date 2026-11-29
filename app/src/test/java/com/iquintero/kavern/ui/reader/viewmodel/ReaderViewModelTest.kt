@@ -31,6 +31,7 @@ private class FakeReader(
     val loadedPages = mutableListOf<Int>()
     val savedProgress = mutableListOf<Pair<ReaderProgress, Int?>>()
     val localProgress = mutableListOf<ReaderProgress>()
+    val opened = mutableListOf<Pair<ReaderProgress, Int?>>()
     var failPages = mutableSetOf<Int>()
 
     override suspend fun loadInitial(
@@ -62,6 +63,13 @@ private class FakeReader(
 
     override suspend fun saveProgressLocally(progress: ReaderProgress) {
         localProgress += progress
+    }
+
+    override suspend fun noteOpened(
+        progress: ReaderProgress,
+        totalPages: Int?,
+    ) {
+        opened += progress to totalPages
     }
 
     override suspend fun getTimeLeft(
@@ -123,6 +131,19 @@ class ReaderViewModelTest {
             assertEquals(2, state.pageIndex)
             assertEquals(10, state.pageCount)
             assertEquals(false, state.isLoading)
+            assertTrue(reader.savedProgress.isEmpty())
+        }
+
+    @Test
+    fun `opening a book tells the reader where it was opened, so reading is measured from there`() =
+        runTest {
+            val reader = FakeReader().apply { serverProgress = ReaderProgress(chapterId = 7, page = 2, bookScrollId = "idx:18") }
+            TestReaderViewModel(reader, initialPage = 2)
+            val (progress, pages) = reader.opened.single()
+            assertEquals(2, progress.page)
+            assertEquals("idx:18", progress.bookScrollId)
+            assertEquals(7, progress.chapterId)
+            assertEquals(10, pages)
             assertTrue(reader.savedProgress.isEmpty())
         }
 

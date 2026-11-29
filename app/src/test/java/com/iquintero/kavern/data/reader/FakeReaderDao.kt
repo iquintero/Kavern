@@ -35,15 +35,27 @@ internal class FakeReaderDao : ReaderDao {
         progress.remove(chapterId)
     }
 
-    override suspend fun insertReadingSession(session: ReadingSessionEntity): Long = 0
+    val sessions = mutableListOf<ReadingSessionEntity>()
 
-    override suspend fun updateReadingSession(session: ReadingSessionEntity) = Unit
+    override suspend fun insertReadingSession(session: ReadingSessionEntity): Long {
+        val id = (sessions.maxOfOrNull { it.id } ?: 0L) + 1
+        sessions += session.copy(id = id)
+        return id
+    }
 
-    override suspend fun latestOpenReadingSession(bookId: Int): ReadingSessionEntity? = null
+    override suspend fun updateReadingSession(session: ReadingSessionEntity) {
+        sessions.replaceAll { if (it.id == session.id) session else it }
+    }
 
-    override suspend fun finishedReadingSessions(endedBefore: Long): List<ReadingSessionEntity> = emptyList()
+    override suspend fun latestOpenReadingSession(bookId: Int) = sessions.filter { it.bookId == bookId && !it.uploaded }.maxByOrNull { it.endMs }
 
-    override suspend fun markReadingSessionUploaded(id: Long) = Unit
+    override suspend fun finishedReadingSessions(endedBefore: Long) = sessions.filter { !it.uploaded && it.endMs < endedBefore }.sortedBy { it.startMs }
 
-    override suspend fun deleteReadingSession(id: Long) = Unit
+    override suspend fun markReadingSessionUploaded(id: Long) {
+        sessions.replaceAll { if (it.id == id) it.copy(uploaded = true) else it }
+    }
+
+    override suspend fun deleteReadingSession(id: Long) {
+        sessions.removeAll { it.id == id }
+    }
 }

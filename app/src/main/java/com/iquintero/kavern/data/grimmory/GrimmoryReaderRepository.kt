@@ -30,7 +30,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
  * The reader's view of a Grimmory server. A book is its own unit here: the ids the reader passes around are all the
@@ -190,16 +192,43 @@ internal class GrimmoryReaderRepository(
         totalPages: Int?,
     ) {
         scheduleSessionUpload()
-        recorder.record(
-            ReadingPoint(
-                bookId = progress.chapterId,
-                seriesId = progress.seriesId,
-                page = progress.page,
-                pages = totalPages,
-                atMs = progress.lastModifiedUtcMillis,
-            ),
+        recorder.record(pointOf(progress, totalPages))
+    }
+
+    override suspend fun noteOpened(
+        progress: ReaderProgress,
+        totalPages: Int?,
+    ) = recorder.begin(pointOf(progress.stamped(), totalPages))
+
+    /**
+     * Where the reader is in the book, in thousandths of it, so that reading a long chapter counts for more than a short one and
+     * reading within a chapter counts at all. Parts are weighed by size when the book's structure has been read in this run, and
+     * count the same otherwise.
+     */
+    private suspend fun pointOf(
+        progress: ReaderProgress,
+        totalPages: Int?,
+    ): ReadingPoint {
+        val part = progress.page
+        val share =
+            part?.let {
+                val within = withContext(Dispatchers.Default) { fractionWithin(partHtml(progress.chapterId, it), progress.bookScrollId) }
+                shareOfBook(it, within, server.epubs.known(progress.chapterId)?.sizes, totalPages)
+            }
+        return ReadingPoint(
+            bookId = progress.chapterId,
+            seriesId = progress.seriesId,
+            page = share?.let { (it * POSITION_UNITS).roundToInt() },
+            pages = POSITION_UNITS.takeIf { share != null },
+            atMs = progress.lastModifiedUtcMillis,
         )
     }
+
+    /** The text of a part as the reader has it: the page kept from the server, else the downloaded one. */
+    private suspend fun partHtml(
+        bookId: Int,
+        part: Int,
+    ): String? = readerDao.getPage(bookId, part)?.html ?: downloadDao.getDownloadedPageForChapter(bookId, part)?.localPath?.let { storage.readText(it) }
 
     private fun ReaderProgress.stamped() = if (lastModifiedUtcMillis == 0L) copy(lastModifiedUtcMillis = System.currentTimeMillis()) else this
 

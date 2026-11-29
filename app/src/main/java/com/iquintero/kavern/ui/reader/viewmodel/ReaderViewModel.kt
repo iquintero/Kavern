@@ -132,6 +132,10 @@ abstract class BaseReaderViewModel(
                     } else {
                         ReadPosition(chapterId, pageToOpen)
                     }
+                sentPosition?.let { opened ->
+                    val progress = ReaderProgress(chapterId, opened.page, opened.scrollId, seriesId, info?.volumeId ?: volumeId, info?.libraryId)
+                    runCatchingCancellable { reader.noteOpened(progress, totalPages.takeIf { it > 0 }) }
+                }
             }
             _state.update {
                 it.copy(
