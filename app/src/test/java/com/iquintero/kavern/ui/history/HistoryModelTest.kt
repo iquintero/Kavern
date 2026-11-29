@@ -22,6 +22,7 @@ class HistoryModelTest {
         chapters: List<String> = listOf("Ch 1"),
         chapterIds: List<Int?> = emptyList(),
         format: Int? = null,
+        words: Int? = null,
         seconds: Int = 600,
         pages: Int = 3,
     ): ReadingHistorySessionDto {
@@ -36,6 +37,7 @@ class HistoryModelTest {
             seriesFormat = format,
             chapters = chapters.mapIndexed { i, label -> ReadingHistoryChapterDto(chapterId = chapterIds.getOrNull(i), label = label) },
             pagesRead = pages,
+            wordsRead = words,
             durationSeconds = seconds,
         )
     }
@@ -246,5 +248,32 @@ class HistoryModelTest {
                 .single()
                 .pagesAreChapters,
         )
+    }
+
+    @Test
+    fun `the words read in a day are added up, and none counted is not zero words`() {
+        val entry =
+            build(
+                session(at = "10:00:00", format = 3, words = 1200),
+                session(at = "20:00:00", format = 3, words = 800),
+            ).days
+                .single()
+                .entries
+                .single()
+        assertEquals(2000, entry.words)
+        assertNull(
+            build(session(format = 1, words = 0))
+                .days
+                .single()
+                .entries
+                .single()
+                .words,
+        )
+    }
+
+    @Test
+    fun `the summary adds the words of every book`() {
+        val view = build(session(format = 3, words = 500), session(seriesId = 2, name = "Emma", format = 3, words = 700))
+        assertEquals(1200, view.summary.words)
     }
 }

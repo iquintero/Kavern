@@ -545,6 +545,8 @@
     <string name="history_stat_time">Time read</string>
     <string name="history_stat_pages">Pages</string>
     <string name="history_stat_chapters">Chapters</string>
+    <string name="history_stat_words">Words</string>
+    <string name="history_words">%1$s words</string>
     <string name="history_stat_books">Books</string>
     <string name="history_stat_streak">Day streak</string>
     <string name="history_duration_min">%1$d min</string>

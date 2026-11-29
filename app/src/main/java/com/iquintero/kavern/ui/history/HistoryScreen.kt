@@ -1,6 +1,7 @@
 package com.iquintero.kavern.ui.history
 
 import android.content.Context
+import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -266,8 +267,13 @@ private fun SummaryCard(view: HistoryView) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 summary.seconds?.let { Stat(stringResource(R.string.history_stat_time), durationText(it)) }
-                summary.pages?.let {
-                    Stat(stringResource(if (summary.pagesAreChapters) R.string.history_stat_chapters else R.string.history_stat_pages), it.toString())
+                if (summary.words != null && summary.pagesAreChapters) {
+                    // For books the words say more than their parts do.
+                    Stat(stringResource(R.string.history_stat_words), compactCount(summary.words))
+                } else {
+                    summary.pages?.let {
+                        Stat(stringResource(if (summary.pagesAreChapters) R.string.history_stat_chapters else R.string.history_stat_pages), it.toString())
+                    }
                 }
                 Stat(stringResource(R.string.history_stat_books), summary.books.toString())
                 Stat(stringResource(R.string.history_stat_streak), summary.streak.toString())
@@ -416,6 +422,9 @@ private fun HistoryRow(
 
 private val TimeColumnWidth = 56.dp
 
+/** 850, 4.2K, 120K: a count short enough for a row. */
+private fun compactCount(count: Int): String = CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT).format(count)
+
 /** "Chapter 3 – Chapter 5 · 22 min · 14 pages", leaving out whatever the server did not say. */
 @Composable
 private fun entryDetails(entry: HistoryEntry): String {
@@ -427,9 +436,10 @@ private fun entryDetails(entry: HistoryEntry): String {
             else -> "${chapterText(context, entry.firstChapter)} – ${chapterText(context, entry.lastChapter.orEmpty())}"
         }
     val pages =
-        entry.pages?.takeIf { it > 0 }?.let {
-            context.resources.getQuantityString(if (entry.pagesAreChapters) R.plurals.history_chapters else R.plurals.history_pages, it, it)
-        }
+        entry.words?.takeIf { entry.pagesAreChapters }?.let { context.getString(R.string.history_words, compactCount(it)) }
+            ?: entry.pages?.takeIf { it > 0 }?.let {
+                context.resources.getQuantityString(if (entry.pagesAreChapters) R.plurals.history_chapters else R.plurals.history_pages, it, it)
+            }
     return listOfNotNull(chapters, entry.seconds?.takeIf { it > 0 }?.let { durationText(context, it) }, pages).joinToString(" · ")
 }
 

@@ -13,6 +13,8 @@ data class ReadingHistorySessionDto(
     val seriesFormat: Int? = null,
     val chapters: List<ReadingHistoryChapterDto>? = null,
     val pagesRead: Int? = null,
+    /** How many words of a book were read; the server counts them for EPUBs only, and 0 otherwise. */
+    val wordsRead: Int? = null,
     /** Servers that measure reading as a share of the book rather than in pages report this instead of [pagesRead]. */
     val percentRead: Int? = null,
     val durationSeconds: Int? = null,

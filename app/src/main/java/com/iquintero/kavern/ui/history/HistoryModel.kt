@@ -36,6 +36,8 @@ internal data class HistoryEntry(
     val pages: Int?,
     /** Whether the book is an EPUB, whose "pages" are its parts, which the reader and the rest of the app call chapters. */
     val pagesAreChapters: Boolean,
+    /** Words read, which for a book says more than its parts do; null when the server did not count them. */
+    val words: Int?,
     /** When the book was last read that day, in the device's time zone. */
     val lastReadAt: LocalTime?,
 )
@@ -52,6 +54,7 @@ internal data class HistorySummary(
     val pages: Int?,
     /** Whether all the pages counted are of EPUBs, so that they are chapters. */
     val pagesAreChapters: Boolean,
+    val words: Int?,
     val books: Int,
     val activeDays: Int,
     /** Consecutive days of reading up to today, or up to yesterday while today has none yet. */
@@ -85,6 +88,7 @@ private data class Reading(
     val chapterIds: List<Int>,
     val seconds: Int?,
     val pages: Int?,
+    val words: Int?,
     val endedAt: Instant?,
 )
 
@@ -144,6 +148,7 @@ private fun List<Reading>.toEntries(zone: ZoneId): List<HistoryEntry> =
                 seconds = seconds,
                 pages = pages,
                 pagesAreChapters = group.all { it.format == Format.Epub },
+                words = group.wordsRead(),
                 lastReadAt =
                     ordered
                         .lastOrNull()
@@ -163,11 +168,15 @@ private fun summarise(
         seconds = active.mapNotNull { it.seconds }.takeIf { it.isNotEmpty() }?.sum(),
         pages = active.mapNotNull { it.pages }.takeIf { it.isNotEmpty() }?.sum(),
         pagesAreChapters = active.all { it.format == Format.Epub },
+        words = active.wordsRead(),
         books = active.map { it.seriesId ?: it.seriesName }.distinct().size,
         activeDays = active.mapNotNull { it.date }.distinct().size,
         streak = streak(all.filter { it.didAnything() }.mapNotNull { it.date }.toSet(), today),
     )
 }
+
+/** The words read, or null when none of the readings had them counted. */
+private fun List<Reading>.wordsRead(): Int? = mapNotNull { it.words }.takeIf { it.isNotEmpty() }?.sum()
 
 private fun streak(
     days: Set<LocalDate>,
@@ -212,6 +221,7 @@ private fun ReadingHistorySessionDto.toReading(zone: ZoneId): Reading {
         chapterIds = chapters.orEmpty().mapNotNull { it.chapterId },
         seconds = (durationSeconds ?: 0).coerceAtLeast(0),
         pages = (pagesRead ?: 0).coerceAtLeast(0),
+        words = wordsRead?.takeIf { it > 0 },
         endedAt = ended,
     )
 }
@@ -229,6 +239,7 @@ private fun ReadHistoryEventDto.toReading(zone: ZoneId): Reading {
         chapterLabels = listOfNotNull(chapterNumber?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() }),
         seconds = null,
         pages = null,
+        words = null,
         endedAt = instant,
     )
 }
