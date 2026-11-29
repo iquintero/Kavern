@@ -1,4 +1,20 @@
-## Unreleased
+## v0.2.2
+
+### Added
+
+- **Sign in to Grimmory with single sign-on (OIDC).** In Settings > Server, enter the server address and tap "Sign in with single sign-on". The sign-in happens in your browser with your identity provider and brings you back to the app. The same button is offered when a saved sign-in has run out. The provider has to allow `grimmory://oauth2-callback` as a redirect address.
+- **Kavita's History shows words read for books** when the server counts them: in each row and as a "Words" figure in the summary.
+
+### Changed
+
+- **Kavita's History and Continue reading show the cover of the book**, not of the series: the last book read that day in History, and the book you are in (or the next one) on Home.
+- **Kavita's History calls the pages of an EPUB chapters**, as the reader does. Comics and PDFs keep pages, and the summary says pages whenever a comic is among the books.
+
+### Fixed
+
+- **Grimmory's History and reading sessions measure real progress.** A session was measured by which file of the book you were in, so reading a whole chapter could count as five pages. It is now measured by your place in the book, weighted by the size of each part and including how far you are within it, and the place where you opened the book is recorded too. Sessions already sent to the server cannot be corrected.
+
+## v0.2.1
 
 ### Changed
 
@@ -7,6 +23,13 @@
 ### Fixed
 
 - **Grimmory Home no longer waits for the server when it cannot be reached.** The books kept from the last visit are shown at once and refreshed when the server answers, instead of waiting out the 30 second timeout first. Being offline, or a server already known to be out of reach, skips the wait altogether, and a slow failure no longer makes the next screen wait all over again.
+- **Reading offline no longer freezes**, in both Grimmory and Kavita. With the server out of reach, the reader opens a downloaded book at once instead of waiting out connection timeouts, and Grimmory's book page opens from the kept library right away.
+- The reader's offline mark is now a small, faint cloud icon instead of a text pill.
+
+### Under the hood
+
+- The reader's offline-first rules (downloaded page first, short waits, progress kept on the device until the server has it) are one shared piece for Grimmory and Kavita, with tests. Grimmory's sync now checks the server's copy before sending, so it will not overwrite newer reading from another device.
+- Downloads, history, statistics, browse filters and series pages no longer reach the network or database from screens; layering is checked by a test.
 
 ## v0.2.0
 
