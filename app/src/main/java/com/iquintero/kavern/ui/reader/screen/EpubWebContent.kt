@@ -31,6 +31,9 @@ private const val CONTENT_POLICY =
         "img-src 'self' data:; font-src 'self' data:; media-src 'self'; base-uri 'self'; form-action 'none'"
 internal const val READER_FONT_URL = "$READER_ORIGIN$FONT_PATH"
 
+/** Whether [path], below the fonts directory of the app, is one of the reader's own fonts: a WOFF2 file that stays in that directory. */
+internal fun isReaderFontPath(path: String): Boolean = path.split('/').none { it == "." || it == ".." } && path.substringAfterLast('.') == "woff2"
+
 internal class EpubWebContent(
     context: Context,
     html: String,
@@ -49,7 +52,7 @@ internal class EpubWebContent(
         WebViewAssetLoader
             .Builder()
             .addPathHandler(FONT_PATH) { path ->
-                if (path.split('/').none { it == "." || it == ".." } && path.substringAfterLast('.') in setOf("ttf", "otf")) {
+                if (isReaderFontPath(path)) {
                     assets.handle("fonts/$path")
                 } else {
                     blockedResource()

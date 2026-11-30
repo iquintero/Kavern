@@ -11,6 +11,7 @@ import com.iquintero.kavern.core.storage.toKavita
 import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.ReaderPageResult
 import com.iquintero.kavern.ui.reader.model.ReaderFontOption
+import com.iquintero.kavern.ui.reader.model.readerFontOptions
 import com.iquintero.kavern.ui.reader.screen.ReaderWebView
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -20,6 +21,7 @@ import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -98,6 +100,18 @@ class EpubWebViewTest {
                 compose.runOnIdle { reader.page.value = ReaderPageResult("<p id='next'>Next page</p>", false) }
                 awaitJs(reader, "document.getElementById('next')?.textContent === 'Next page'")
             }
+        }
+    }
+
+    @Test
+    fun everyFontTheReaderOffersLoads() {
+        val reader = mount(ReaderPageResult("<p id='t'>Příliš žluťoučký kůň, Привіт, Ελληνικά</p>", true), null)
+        val offered = readerFontOptions.filter { it.assetPath != null || it.fontFaces.isNotEmpty() }
+        assertTrue(offered.size >= 10)
+        offered.forEach { option ->
+            compose.runOnIdle { reader.font.value = option }
+            awaitJs(reader, "getComputedStyle(document.body).fontFamily.includes('${option.cssFamily}')")
+            awaitJs(reader, "Array.from(document.fonts).some(font => font.family.replace(/['\"]/g, '') === '${option.cssFamily}' && font.status === 'loaded')")
         }
     }
 
@@ -219,13 +233,7 @@ class EpubWebViewTest {
         lateinit var webView: WebView
     }
 
-    private val notoSans =
-        ReaderFontOption(
-            "noto_sans",
-            "Noto Sans",
-            "Noto Sans",
-            "file:///android_asset/fonts/Noto_Sans/NotoSans-VariableFont_wdth,wght.ttf",
-        )
+    private val notoSans = readerFontOptions.first { it.id == "noto_sans" }
 }
 
 private fun testImage(): ByteArray =

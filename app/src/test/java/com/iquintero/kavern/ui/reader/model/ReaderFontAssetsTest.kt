@@ -1,5 +1,6 @@
 package com.iquintero.kavern.ui.reader.model
 
+import com.iquintero.kavern.ui.reader.screen.isReaderFontPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,5 +33,18 @@ class ReaderFontAssetsTest {
     @Test
     fun `every font in the app is offered by the reader`() {
         assertEquals("shipped but never offered", emptySet<String>(), shipped() - referenced())
+    }
+
+    @Test
+    fun `the reader serves its fonts and nothing else from the assets`() {
+        assertTrue(isReaderFontPath("Literata/Literata-Variable.woff2"))
+        assertTrue(!isReaderFontPath("Literata/Literata-Variable.ttf"))
+        assertTrue(!isReaderFontPath("../secret.woff2"))
+        assertTrue(!isReaderFontPath("Literata/OFL.txt"))
+    }
+
+    @Test
+    fun `every font offered is one the reader will serve`() {
+        referenced().forEach { assertTrue("$it would be refused", isReaderFontPath(it)) }
     }
 }

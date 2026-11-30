@@ -47,19 +47,19 @@ fun ReaderFontOption.fontFaceCss(): String {
 @Suppress("ktlint:standard:max-line-length")
 val readerFontOptions =
     listOf(
-        ReaderFontOption("literata", "Literata", "Literata", "file:///android_asset/fonts/Literata/Literata-VariableFont_opsz,wght.ttf", isSerif = true),
-        ReaderFontOption("noto_serif", "Noto Serif", "Noto Serif", "file:///android_asset/fonts/Noto_Serif/NotoSerif-VariableFont_wdth,wght.ttf", isSerif = true),
-        ReaderFontOption("noto_sans", "Noto Sans", "Noto Sans", "file:///android_asset/fonts/Noto_Sans/NotoSans-VariableFont_wdth,wght.ttf", isSerif = false),
-        ReaderFontOption("roboto", "Roboto", "Roboto", "file:///android_asset/fonts/Roboto/Roboto-VariableFont_wdth,wght.ttf", isSerif = false),
+        ReaderFontOption("literata", "Literata", "Literata", "file:///android_asset/fonts/Literata/Literata-Variable.woff2", isSerif = true),
+        ReaderFontOption("noto_serif", "Noto Serif", "Noto Serif", "file:///android_asset/fonts/Noto_Serif/NotoSerif-Variable.woff2", isSerif = true),
+        ReaderFontOption("noto_sans", "Noto Sans", "Noto Sans", "file:///android_asset/fonts/Noto_Sans/NotoSans-Variable.woff2", isSerif = false),
+        ReaderFontOption("roboto", "Roboto", "Roboto", "file:///android_asset/fonts/Roboto/Roboto-Variable.woff2", isSerif = false),
         ReaderFontOption(
             "roboto_serif",
             "Roboto Serif",
             "Roboto Serif",
-            "file:///android_asset/fonts/Roboto_Serif/RobotoSerif-VariableFont_GRAD,opsz,wdth,wght.ttf",
+            "file:///android_asset/fonts/Roboto_Serif/RobotoSerif-Variable.woff2",
             isSerif = true,
         ),
-        ReaderFontOption("roboto_mono", "Roboto Mono", "Roboto Mono", "file:///android_asset/fonts/Roboto_Mono/RobotoMono-VariableFont_wght.ttf", isSerif = false),
-        ReaderFontOption("open_sans", "Open Sans", "Open Sans", "file:///android_asset/fonts/Open_Sans/OpenSans-VariableFont_wdth,wght.ttf", isSerif = false),
+        ReaderFontOption("roboto_mono", "Roboto Mono", "Roboto Mono", "file:///android_asset/fonts/Roboto_Mono/RobotoMono-Variable.woff2", isSerif = false),
+        ReaderFontOption("open_sans", "Open Sans", "Open Sans", "file:///android_asset/fonts/Open_Sans/OpenSans-Variable.woff2", isSerif = false),
         ReaderFontOption(
             "open_dyslexic",
             "OpenDyslexic",
@@ -67,19 +67,19 @@ val readerFontOptions =
             isSerif = false,
             fontFaces =
                 listOf(
-                    ReaderFontFace("file:///android_asset/fonts/OpenDyslexic/OpenDyslexic-Regular.otf"),
-                    ReaderFontFace("file:///android_asset/fonts/OpenDyslexic/OpenDyslexic-Bold.otf", weight = 700),
-                    ReaderFontFace("file:///android_asset/fonts/OpenDyslexic/OpenDyslexic-Italic.otf", style = "italic"),
+                    ReaderFontFace("file:///android_asset/fonts/OpenDyslexic/OpenDyslexic-Regular.woff2"),
+                    ReaderFontFace("file:///android_asset/fonts/OpenDyslexic/OpenDyslexic-Bold.woff2", weight = 700),
+                    ReaderFontFace("file:///android_asset/fonts/OpenDyslexic/OpenDyslexic-Italic.woff2", style = "italic"),
                     ReaderFontFace(
-                        "file:///android_asset/fonts/OpenDyslexic/OpenDyslexic-BoldItalic.otf",
+                        "file:///android_asset/fonts/OpenDyslexic/OpenDyslexic-BoldItalic.woff2",
                         weight = 700,
                         style = "italic",
                     ),
                 ),
         ),
-        ReaderFontOption("nunito", "Nunito", "Nunito", "file:///android_asset/fonts/Nunito/Nunito-VariableFont_wght.ttf", isSerif = false),
-        ReaderFontOption("bitter", "Bitter", "Bitter", "file:///android_asset/fonts/Bitter/Bitter-VariableFont_wght.ttf", isSerif = true),
-        ReaderFontOption("ubuntu", "Ubuntu", "Ubuntu", "file:///android_asset/fonts/Ubuntu/Ubuntu-Regular.ttf", isSerif = false),
+        ReaderFontOption("nunito", "Nunito", "Nunito", "file:///android_asset/fonts/Nunito/Nunito-Variable.woff2", isSerif = false),
+        ReaderFontOption("bitter", "Bitter", "Bitter", "file:///android_asset/fonts/Bitter/Bitter-Variable.woff2", isSerif = true),
+        ReaderFontOption("ubuntu", "Ubuntu", "Ubuntu", "file:///android_asset/fonts/Ubuntu/Ubuntu-Regular.woff2", isSerif = false),
         ReaderFontOption("system_sans", "System Sans", "sans-serif", assetPath = null, isSerif = false),
         ReaderFontOption("system_serif", "System Serif", "serif", assetPath = null, isSerif = true),
     )
