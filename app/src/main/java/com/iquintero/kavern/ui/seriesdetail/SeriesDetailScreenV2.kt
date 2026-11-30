@@ -76,10 +76,8 @@ import com.iquintero.kavern.core.util.formatBytes
 import com.iquintero.kavern.data.cache.CacheManager
 import com.iquintero.kavern.data.download.DownloadPaths
 import com.iquintero.kavern.data.download.DownloadRequestV2
-import com.iquintero.kavern.data.download.strategies.ChapterImageArchiveDownloadStrategyV2
-import com.iquintero.kavern.data.download.strategies.DownloadApiStrategyV2
-import com.iquintero.kavern.data.download.strategies.EpubDownloadStrategyV2
-import com.iquintero.kavern.data.download.strategies.PdfDownloadStrategyV2
+import com.iquintero.kavern.data.download.KavitaDownloadPlan
+import com.iquintero.kavern.data.download.KavitaDownloads
 import com.iquintero.kavern.data.mapper.flattenToc
 import com.iquintero.kavern.data.repository.ChangeResult
 import com.iquintero.kavern.domain.model.DownloadItemStatus
@@ -256,79 +254,14 @@ fun SeriesDetailScreenV2(
                                     return@DropdownMenuItem
                                 }
                                 val detail = uiState.detail
-                                val format = Format.fromId(detail?.series?.format)
-                                val isPdf = format == Format.Pdf
-                                val isEpub = format == Format.Epub
-                                val isImage = format == Format.Image
-                                val isArchive = format == Format.Archive
-                                if (!isPdf && !isEpub && !isImage && !isArchive) {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(com.iquintero.kavern.R.string.general_not_implemented),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    return@DropdownMenuItem
-                                }
-                                val volumes = detail?.detail?.volumes.orEmpty()
-                                val chaptersWithVolume =
-                                    buildList {
-                                        volumes.forEach { volume ->
-                                            volume.chapters
-                                                ?.forEach { chapter ->
-                                                    add(chapter to (chapter.volumeId ?: volume.id))
-                                                }
+                                when (val plan = KavitaDownloads.plan(detail?.series?.format, detail?.series?.id ?: seriesId, KavitaDownloads.chaptersOf(detail?.detail))) {
+                                    KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
+                                    KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
+                                    is KavitaDownloadPlan.Requests ->
+                                        scope.launch {
+                                            plan.requests.forEach { downloadManagerV2.enqueue(it) }
+                                            context.showToast(com.iquintero.kavern.R.string.download_queued)
                                         }
-                                        detail
-                                            ?.detail
-                                            ?.chapters
-                                            ?.forEach { chapter ->
-                                                add(chapter to chapter.volumeId)
-                                            }
-                                        detail
-                                            ?.detail
-                                            ?.specials
-                                            ?.forEach { chapter ->
-                                                add(chapter to chapter.volumeId)
-                                            }
-                                        detail
-                                            ?.detail
-                                            ?.storylineChapters
-                                            ?.forEach { chapter ->
-                                                add(chapter to chapter.volumeId)
-                                            }
-                                    }.distinctBy { it.first.id }
-                                        .filter { isPdf || isImage || isArchive || (it.first.pages ?: 0) > 0 }
-                                if (chaptersWithVolume.isEmpty()) {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(com.iquintero.kavern.R.string.series_detail_pages_unavailable),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    return@DropdownMenuItem
-                                }
-                                scope.launch {
-                                    val sid = detail?.series?.id ?: seriesId
-                                    chaptersWithVolume.forEach { (chapter, volumeId) ->
-                                        val pages = if (isPdf || isImage || isArchive) 1 else chapter.pages ?: return@forEach
-                                        val request =
-                                            DownloadRequestV2(
-                                                type = DownloadJobType.Chapter,
-                                                format = formatKeyFor(detail?.series?.format),
-                                                seriesId = sid,
-                                                volumeId = volumeId,
-                                                chapterId = chapter.id,
-                                                pageCount = pages,
-                                            )
-                                        downloadManagerV2.enqueue(request)
-                                    }
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(com.iquintero.kavern.R.string.download_queued),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
                                 }
                             },
                         )
@@ -851,57 +784,25 @@ fun SeriesDetailScreenV2(
                                                 ).show()
                                             return@onToggleDownload
                                         }
-                                        val format = Format.fromId(detail?.series?.format)
-                                        val isEpub = format == Format.Epub
-                                        val isSingleFile = DownloadStateResolver.isSingleFileFormat(format)
-                                        if (!isEpub && !isSingleFile) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.general_not_implemented),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
+                                        if (!KavitaDownloads.supports(detail?.series?.format)) {
+                                            context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
                                             return@onToggleDownload
                                         }
                                         if (isDownloaded) {
                                             scope.launch {
                                                 downloads.forgetChapter(chapter.id)
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.settings_downloads_clear_downloaded_toast),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
+                                                context.showToast(com.iquintero.kavern.R.string.settings_downloads_clear_downloaded_toast)
                                             }
                                             return@onToggleDownload
                                         }
-                                        val pages = if (isSingleFile) 1 else chapter.pages ?: 0
-                                        if (!isSingleFile && pages <= 0) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.series_detail_pages_unavailable),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@onToggleDownload
-                                        }
-                                        scope.launch {
-                                            val request =
-                                                DownloadRequestV2(
-                                                    type = DownloadJobType.Chapter,
-                                                    format = formatKeyFor(detail?.series?.format),
-                                                    seriesId = seriesId,
-                                                    volumeId = chapter.volumeId,
-                                                    chapterId = chapter.id,
-                                                    pageCount = pages,
-                                                )
-                                            downloadManagerV2.enqueue(request)
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.download_queued),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
+                                        when (val plan = KavitaDownloads.plan(detail?.series?.format, seriesId, listOf(chapter to chapter.volumeId))) {
+                                            KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
+                                            KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
+                                            is KavitaDownloadPlan.Requests ->
+                                                scope.launch {
+                                                    plan.requests.forEach { downloadManagerV2.enqueue(it) }
+                                                    context.showToast(com.iquintero.kavern.R.string.download_queued)
+                                                }
                                         }
                                     },
                                     onUpdateProgress = onUpdateProgress@{ chapter, pageNum ->
@@ -1050,7 +951,7 @@ fun SeriesDetailScreenV2(
                                                     val request =
                                                         DownloadRequestV2(
                                                             type = DownloadJobType.Chapter,
-                                                            format = formatKeyFor(detail?.series?.format),
+                                                            format = KavitaDownloads.formatKey(detail?.series?.format),
                                                             seriesId = seriesId,
                                                             volumeId = target.volumeId,
                                                             chapterId = target.id,
@@ -1270,47 +1171,15 @@ fun SeriesDetailScreenV2(
                                                             ).show()
                                                         return@Button
                                                     }
-                                                    val format = Format.fromId(detail?.series?.format)
-                                                    val isPdf = format == Format.Pdf
-                                                    val isEpub = format == Format.Epub
-                                                    val isImage = format == Format.Image
-                                                    val isArchive = format == Format.Archive
-                                                    if (!isPdf && !isEpub && !isImage && !isArchive) {
-                                                        Toast
-                                                            .makeText(
-                                                                context,
-                                                                context.getString(com.iquintero.kavern.R.string.general_not_implemented),
-                                                                Toast.LENGTH_SHORT,
-                                                            ).show()
-                                                        return@Button
-                                                    }
-                                                    val pages = if (isPdf || isImage || isArchive) 1 else target.pages ?: 0
-                                                    if (!isPdf && !isImage && !isArchive && pages <= 0) {
-                                                        Toast
-                                                            .makeText(
-                                                                context,
-                                                                context.getString(com.iquintero.kavern.R.string.series_detail_pages_unavailable),
-                                                                Toast.LENGTH_SHORT,
-                                                            ).show()
-                                                        return@Button
-                                                    }
-                                                    scope.launch {
-                                                        val request =
-                                                            DownloadRequestV2(
-                                                                type = DownloadJobType.Chapter,
-                                                                format = formatKeyFor(detail?.series?.format),
-                                                                seriesId = seriesId,
-                                                                volumeId = target.volumeId,
-                                                                chapterId = target.id,
-                                                                pageCount = pages,
-                                                            )
-                                                        downloadManagerV2.enqueue(request)
-                                                        Toast
-                                                            .makeText(
-                                                                context,
-                                                                context.getString(com.iquintero.kavern.R.string.download_queued),
-                                                                Toast.LENGTH_SHORT,
-                                                            ).show()
+                                                    val detail = uiState.detail
+                                                    when (val plan = KavitaDownloads.plan(detail?.series?.format, seriesId, listOf(target to target.volumeId))) {
+                                                        KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
+                                                        KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
+                                                        is KavitaDownloadPlan.Requests ->
+                                                            scope.launch {
+                                                                plan.requests.forEach { downloadManagerV2.enqueue(it) }
+                                                                context.showToast(com.iquintero.kavern.R.string.download_queued)
+                                                            }
                                                     }
                                                     selectedSpecial = null
                                                 },
@@ -1496,57 +1365,14 @@ fun SeriesDetailScreenV2(
                                         return@Button
                                     }
                                     val detail = uiState.detail
-                                    val format = Format.fromId(detail?.series?.format)
-                                    val isPdf = format == Format.Pdf
-                                    val isEpub = format == Format.Epub
-                                    val isImage = format == Format.Image
-                                    val isArchive = format == Format.Archive
-                                    if (!isPdf && !isEpub && !isImage && !isArchive) {
-                                        Toast
-                                            .makeText(
-                                                context,
-                                                context.getString(com.iquintero.kavern.R.string.general_not_implemented),
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                        return@Button
-                                    }
-                                    val chapters =
-                                        if (isPdf || isImage || isArchive) {
-                                            volume.chapters.orEmpty()
-                                        } else {
-                                            volume.chapters
-                                                ?.filter { (it.pages ?: 0) > 0 }
-                                        }.orEmpty()
-                                    if (chapters.isEmpty()) {
-                                        Toast
-                                            .makeText(
-                                                context,
-                                                context.getString(com.iquintero.kavern.R.string.series_detail_pages_unavailable),
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                        return@Button
-                                    }
-                                    scope.launch {
-                                        val seriesId = detail?.series?.id ?: seriesId
-                                        chapters.forEach { chapter ->
-                                            val pages = if (isPdf || isImage || isArchive) 1 else chapter.pages ?: return@forEach
-                                            val request =
-                                                DownloadRequestV2(
-                                                    type = DownloadJobType.Chapter,
-                                                    format = formatKeyFor(detail?.series?.format),
-                                                    seriesId = seriesId,
-                                                    volumeId = volume.id,
-                                                    chapterId = chapter.id,
-                                                    pageCount = pages,
-                                                )
-                                            downloadManagerV2.enqueue(request)
-                                        }
-                                        Toast
-                                            .makeText(
-                                                context,
-                                                context.getString(com.iquintero.kavern.R.string.download_queued),
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
+                                    when (val plan = KavitaDownloads.plan(detail?.series?.format, detail?.series?.id ?: seriesId, volume)) {
+                                        KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
+                                        KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
+                                        is KavitaDownloadPlan.Requests ->
+                                            scope.launch {
+                                                plan.requests.forEach { downloadManagerV2.enqueue(it) }
+                                                context.showToast(com.iquintero.kavern.R.string.download_queued)
+                                            }
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -1768,6 +1594,12 @@ fun SeriesDetailScreenV2(
     }
 }
 
+private fun android.content.Context.showToast(
+    @androidx.annotation.StringRes message: Int,
+) {
+    Toast.makeText(this, getString(message), Toast.LENGTH_SHORT).show()
+}
+
 private fun isItemPathPresent(path: String?): Boolean {
     if (path.isNullOrBlank()) return false
     return if (path.startsWith("content://")) {
@@ -1894,15 +1726,6 @@ private fun webUrl(
     val base = if (config.serverUrl.endsWith("/")) config.serverUrl.dropLast(1) else config.serverUrl
     return "$base/library/$libraryId/series/$seriesId"
 }
-
-private fun formatKeyFor(formatId: Int?): String =
-    when (Format.fromId(formatId)) {
-        Format.Pdf -> PdfDownloadStrategyV2.FORMAT_PDF
-        Format.Epub -> EpubDownloadStrategyV2.FORMAT_EPUB
-        Format.Image -> ChapterImageArchiveDownloadStrategyV2.FORMAT_IMAGE
-        Format.Archive -> ChapterImageArchiveDownloadStrategyV2.FORMAT_ARCHIVE
-        else -> DownloadApiStrategyV2.FORMAT_DOWNLOAD
-    }
 
 private data class FileNode(
     val name: String,
