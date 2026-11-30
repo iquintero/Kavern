@@ -625,8 +625,8 @@
     <string name="grimmory_series_remove_body">The downloaded books of %1$s will be removed from this device. They stay on the server.</string>
     <string name="grimmory_series_remove_confirm">Remove</string>
     <plurals name="grimmory_series_skipped">
-        <item quantity="one">%1$d book could not be downloaded.</item>
-        <item quantity="other">%1$d books could not be downloaded.</item>
+        <item quantity="one">%1$d book cannot be downloaded: Kavern cannot read its format.</item>
+        <item quantity="other">%1$d books cannot be downloaded: Kavern cannot read their formats.</item>
     </plurals>
     <string name="grimmory_mark_read">Mark as read</string>
     <string name="grimmory_mark_unread">Mark as unread</string>

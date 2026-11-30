@@ -7,6 +7,8 @@ internal data class SeriesDownload(
     val books: Int,
     val downloaded: Int,
     val downloading: Int,
+    /** Books of the series the app cannot read, which are never downloaded and are not counted in [books]. */
+    val unreadable: Int = 0,
 ) {
     /** Every book is on the device. */
     val complete: Boolean get() = books > 0 && downloaded == books
@@ -21,11 +23,15 @@ internal data class SeriesDownload(
         fun of(
             books: List<GrimmoryBook>,
             states: Map<Int, DownloadState>,
-        ) = SeriesDownload(
-            books = books.size,
-            downloaded = books.count { states[it.id] == DownloadState.Complete },
-            downloading = books.count { states[it.id] == DownloadState.Partial },
-        )
+        ): SeriesDownload {
+            val readable = books.filter { it.format == GrimmoryBook.FORMAT_EPUB }
+            return SeriesDownload(
+                books = readable.size,
+                downloaded = readable.count { states[it.id] == DownloadState.Complete },
+                downloading = readable.count { states[it.id] == DownloadState.Partial },
+                unreadable = books.size - readable.size,
+            )
+        }
 
         /**
          * The books a download of the whole series has to start: those that are not on the device and not already on their way, or

@@ -1,3 +1,9 @@
+## Unreleased
+
+### Added
+
+- **Download a whole Grimmory series at once.** A series screen has a "Download all" button that queues every book not yet on the device, shows how far it is, and becomes "Downloaded · Remove all". Books Kavern cannot read (such as AZW3) are left out and counted below the button. Kavita already had "Download all" in the series menu.
+
 ## v0.2.2
 
 ### Added

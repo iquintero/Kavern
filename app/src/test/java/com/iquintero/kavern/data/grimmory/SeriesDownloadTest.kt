@@ -17,11 +17,11 @@ class SeriesDownloadTest {
     @Test
     fun `a series is complete only when every book is on the device`() {
         val some = SeriesDownload.of(books, mapOf(1 to DownloadState.Complete, 2 to DownloadState.Partial))
-        assertEquals(SeriesDownload(books = 4, downloaded = 1, downloading = 1), some)
+        assertEquals(SeriesDownload(books = 3, downloaded = 1, downloading = 1, unreadable = 1), some)
         assertFalse(some.complete)
         assertTrue(some.busy)
         assertTrue(some.any)
-        assertTrue(SeriesDownload.of(books, books.associate { it.id to DownloadState.Complete }).complete)
+        assertTrue("books the app cannot read do not keep it from being complete", SeriesDownload.of(books, books.associate { it.id to DownloadState.Complete }).complete)
     }
 
     @Test

@@ -109,7 +109,7 @@ internal class GrimmoryDownloads(
                 queued++
             }
         }
-        return SeriesQueued(queued, skipped = wanted.size - queued + books.count { it.format != GrimmoryBook.FORMAT_EPUB })
+        return SeriesQueued(queued, skipped = wanted.size - queued)
     }
 
     /** Deletes what was downloaded of [bookId], and stops any download of it. */

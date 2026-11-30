@@ -164,11 +164,12 @@ internal fun GrimmorySeriesScreen(
                             )
                         }
                     }
-                    if (download.books > 0) {
-                        SeriesDownloadButton(download, onDownload = viewModel::downloadAll, onRemove = { confirmRemove = true })
-                        if (skipped > 0 && !download.busy) {
+                    if (download.books > 0 || download.unreadable > 0) {
+                        if (download.books > 0) SeriesDownloadButton(download, onDownload = viewModel::downloadAll, onRemove = { confirmRemove = true })
+                        val left = download.unreadable + if (download.busy) 0 else skipped
+                        if (left > 0) {
                             Text(
-                                text = pluralStringResource(R.plurals.grimmory_series_skipped, skipped, skipped),
+                                text = pluralStringResource(R.plurals.grimmory_series_skipped, left, left),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
