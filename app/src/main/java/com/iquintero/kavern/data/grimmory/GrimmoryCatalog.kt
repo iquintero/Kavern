@@ -216,7 +216,8 @@ internal class GrimmoryCatalog(
                 page++
             }
             runCatching { store?.also { it.parentFile?.mkdirs() }?.writeText(GrimmoryJson.write(raw)) }
-            adopt(raw.mapNotNull { GrimmoryBook.from(it) }, fromStore = false)
+            // The server's pages can overlap when books change while they are read; a book is listed once.
+            adopt(raw.mapNotNull { GrimmoryBook.from(it) }.distinctBy { it.id }, fromStore = false)
         } catch (e: GrimmoryHttpException) {
             // A server that answers with an error is not one the app is offline from: only a lost connection falls back.
             throw e
@@ -228,7 +229,11 @@ internal class GrimmoryCatalog(
     private fun readStore(): List<GrimmoryBook>? =
         runCatching {
             val text = store?.takeIf { it.isFile }?.readText() ?: return null
-            (GrimmoryJson.parse(text) as? List<Any?>).orEmpty().filterIsInstance<Map<String, Any?>>().mapNotNull { GrimmoryBook.from(it) }
+            (GrimmoryJson.parse(text) as? List<Any?>)
+                .orEmpty()
+                .filterIsInstance<Map<String, Any?>>()
+                .mapNotNull { GrimmoryBook.from(it) }
+                .distinctBy { it.id }
         }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     private companion object {

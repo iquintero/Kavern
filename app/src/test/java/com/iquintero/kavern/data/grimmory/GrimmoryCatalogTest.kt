@@ -93,6 +93,19 @@ class GrimmoryCatalogTest {
         background = { queued += it },
     )
 
+    @Test
+    fun `a book that two pages both list is listed once`() {
+        val server =
+            FakeServer { request: Request ->
+                when {
+                    request.url.encodedPath.endsWith("/login") -> Triple(200, """{"accessToken":"t"}""", emptyMap())
+                    request.url.queryParameter("page") == "0" -> Triple(200, """{"content":[{"id":1,"title":"A"},{"id":2,"title":"B"}],"hasNext":true}""", emptyMap())
+                    else -> Triple(200, """{"content":[{"id":2,"title":"B"},{"id":3,"title":"C"}],"hasNext":false}""", emptyMap())
+                }
+            }
+        assertEquals(listOf(1, 2, 3), catalogOf(server, null).books().map { it.id })
+    }
+
     private fun booksAsked(server: FakeServer) = server.requests.count { it.url.encodedPath == "/api/v1/app/books" }
 
     @Test

@@ -4,6 +4,11 @@
 
 - **The notifications prompt is gone**, along with the notifications permission. Kavern no longer asks to show notifications; downloads still run in the background.
 
+### Fixed
+
+- **Grimmory books whose files have a space or a quote in their names (such as "Betrayer's Bane") can be downloaded and read.** The file names were encoded twice, so the server answered "400" for them.
+- **The Grimmory library no longer crashes when the server lists a book on two pages** (a "Key was already used" crash).
+
 ### Added
 
 - **Download a whole Grimmory series at once.** A series screen has a "Download all" button that queues every book not yet on the device, shows how far it is, and becomes "Downloaded · Remove all". Books Kavern cannot read (such as AZW3) are left out and counted below the button. Kavita already had "Download all" in the series menu.
