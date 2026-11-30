@@ -6,16 +6,16 @@ import android.os.ParcelFileDescriptor
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.iquintero.kavern.core.downloadv2.DownloadPaths
-import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaProfile
 import com.iquintero.kavern.core.storage.KavitaSession
+import com.iquintero.kavern.core.storage.toKavita
 import com.iquintero.kavern.data.api.KavitaApi
+import com.iquintero.kavern.data.download.DownloadPaths
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.repository.ReaderRepositoryImpl
 import com.iquintero.kavern.data.repository.fetchPdfForReading
+import com.iquintero.kavern.domain.model.AppConfig
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -50,11 +50,11 @@ class OnlinePdfTest {
 
             runBlocking {
                 val downloads = database.downloadV2Dao()
-                val otherReader = ReaderRepositoryImpl(context, other, database.readerDao(), downloads)
+                val otherReader = testReaderRepository(context, other, database)
                 assertEquals(otherPdf, otherReader.getPdfFile(chapterId))
                 assertTrue(downloads.getItemsForChapter(chapterId).isEmpty())
 
-                val legacyReader = ReaderRepositoryImpl(context, legacy, database.readerDao(), downloads)
+                val legacyReader = testReaderRepository(context, legacy, database)
                 assertEquals(legacyPdf, legacyReader.getPdfFile(chapterId))
                 assertEquals(legacyPdf.absolutePath, downloads.getItemsForChapter(chapterId).single().localPath)
             }
@@ -144,7 +144,7 @@ class OnlinePdfTest {
             try {
                 MockWebServer().use { server ->
                     server.start()
-                    val api = KavitaApiFactory.createAuthenticated(AppConfig(server.url("/").toString(), "test-key", "", 0))
+                    val api = testApis().createAuthenticated(AppConfig(server.url("/").toString(), "test-key", "", 0).toKavita())
                     block(server, api, directory.resolve("pdf-42.pdf"))
                 }
             } finally {

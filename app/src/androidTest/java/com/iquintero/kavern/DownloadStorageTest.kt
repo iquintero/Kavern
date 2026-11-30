@@ -4,14 +4,14 @@ import android.net.Uri
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.iquintero.kavern.core.downloadv2.DownloadPaths
-import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaProfile
 import com.iquintero.kavern.core.storage.KavitaSession
+import com.iquintero.kavern.data.download.DownloadPaths
+import com.iquintero.kavern.data.download.DownloadStorageManager
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.Format
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

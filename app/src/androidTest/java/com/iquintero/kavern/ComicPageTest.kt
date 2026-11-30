@@ -21,9 +21,10 @@ import coil.ImageLoader
 import coil.compose.LocalImageLoader
 import coil.request.ErrorResult
 import coil.request.ImageRequest
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.toKavita
 import com.iquintero.kavern.data.repository.ComicPageFallback
 import com.iquintero.kavern.data.repository.comicPageUrl
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.ui.reader.renderer.ReaderPageImage
 import com.iquintero.kavern.ui.theme.KavernTheme
 import kotlinx.coroutines.runBlocking
@@ -71,8 +72,8 @@ class ComicPageTest {
             try {
                 compose.setContent {
                     CompositionLocalProvider(LocalImageLoader provides loader) {
-                        KavernTheme(darkTheme = true, dynamicColor = false) {
-                            ReaderPageImage(config.comicPageUrl(1, page.intValue), Modifier.fillMaxWidth().testTag("comic-page"))
+                        TestTheme(darkTheme = true, dynamicColor = false) {
+                            ReaderPageImage(config.toKavita().comicPageUrl(1, page.intValue), Modifier.fillMaxWidth().testTag("comic-page"))
                         }
                     }
                 }
@@ -104,7 +105,7 @@ class ComicPageTest {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val loader = fallbackLoader(config)
             try {
-                val request = ImageRequest.Builder(context).data(config.comicPageUrl(1, 0)).build()
+                val request = ImageRequest.Builder(context).data(config.toKavita().comicPageUrl(1, 0)).build()
                 assertTrue(runBlocking { loader.execute(request) } is ErrorResult)
                 assertEquals(1, server.requestCount)
             } finally {
@@ -123,7 +124,7 @@ class ComicPageTest {
             val retry = context.getString(R.string.download_action_retry)
 
             compose.setContent {
-                KavernTheme(darkTheme = true, dynamicColor = false) {
+                TestTheme(darkTheme = true, dynamicColor = false) {
                     ReaderPageImage(url, Modifier.fillMaxWidth().testTag("comic-page"), isWebtoon)
                 }
             }
@@ -152,7 +153,7 @@ class ComicPageTest {
 
     private fun fallbackLoader(config: AppConfig): ImageLoader {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        return ImageLoader.Builder(context).components { add(ComicPageFallback(context, config) { true }) }.build()
+        return ImageLoader.Builder(context).components { add(ComicPageFallback(context, config.toKavita(), testApis()) { true }) }.build()
     }
 
     private fun comicArchive(): Buffer {

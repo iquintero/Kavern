@@ -4,15 +4,15 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.iquintero.kavern.core.cache.CacheManagerImpl
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.data.api.dto.ChapterDto
 import com.iquintero.kavern.data.api.dto.SeriesDetailDto
 import com.iquintero.kavern.data.api.dto.SeriesMetadataDto
 import com.iquintero.kavern.data.api.dto.VolumeDto
+import com.iquintero.kavern.data.cache.CacheManagerImpl
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.CachedSeriesDetailChunkEntity
-import com.iquintero.kavern.ui.seriesdetail.KavernDetailV2
+import com.iquintero.kavern.data.repository.KavernDetailV2
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

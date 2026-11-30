@@ -26,14 +26,14 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.toKavita
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.repository.ReaderRepositoryImpl
 import com.iquintero.kavern.data.repository.comicPageUrl
 import com.iquintero.kavern.data.repository.fetchPdfForReading
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.Format
 import com.iquintero.kavern.domain.model.ReaderBookInfo
 import com.iquintero.kavern.domain.model.ReaderImageResult
@@ -89,7 +89,7 @@ class ReaderSettingsTest {
         try {
             runBlocking { preferences.updateReaderPrefs { copy(fontFamily = "literata", useSerif = true) } }
             compose.setContent {
-                KavernTheme(darkTheme = false, dynamicColor = false) {
+                TestTheme(darkTheme = false, dynamicColor = false) {
                     SettingsReaderScreen(appPreferences = preferences, onBack = {})
                 }
             }
@@ -150,11 +150,11 @@ class ReaderSettingsTest {
                             database.downloadV2Dao().upsertItems(listOf(downloadedFile(chapterId, format, file)))
                         }
                     }
-                    val localRepository = ReaderRepositoryImpl(context, prefs, database.readerDao(), database.downloadV2Dao())
+                    val localRepository = testReaderRepository(context, prefs, database)
                     val repository = settingsTestRepository(localRepository, config, downloaded, directory)
                     try {
                         compose.setContent {
-                            KavernTheme(darkTheme = false, dynamicColor = false) {
+                            TestTheme(darkTheme = false, dynamicColor = false) {
                                 ReaderScreen(
                                     chapterId = chapterId,
                                     initialPage = 0,
@@ -223,14 +223,14 @@ class ReaderSettingsTest {
                 if (downloaded) {
                     localRepository.getImageResult(chapterId, page).also { check(it.fromOffline) }
                 } else {
-                    ReaderImageResult(config.comicPageUrl(chapterId, page), fromOffline = false)
+                    ReaderImageResult(config.toKavita().comicPageUrl(chapterId, page), fromOffline = false)
                 }
 
             override suspend fun getPdfFile(chapterId: Int): File? =
                 if (downloaded) {
                     localRepository.getPdfFile(chapterId)
                 } else {
-                    KavitaApiFactory.createAuthenticated(config).fetchPdfForReading(chapterId, config.apiKey, directory.resolve("online.pdf"))
+                    testApis().createAuthenticated(config.toKavita()).fetchPdfForReading(chapterId, config.apiKey, directory.resolve("online.pdf"))
                 }
         }
 

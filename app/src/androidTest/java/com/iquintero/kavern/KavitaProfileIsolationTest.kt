@@ -6,21 +6,23 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-import com.iquintero.kavern.core.di.KavernServices
-import com.iquintero.kavern.core.downloadv2.DownloadPaths
-import com.iquintero.kavern.core.downloadv2.DownloadRequestV2
-import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
-import com.iquintero.kavern.core.downloadv2.DownloadWorkerV2
-import com.iquintero.kavern.core.downloadv2.strategies.EpubDownloadStrategyV2
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.di.AppContainer
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaProfile
 import com.iquintero.kavern.core.sync.ProgressSyncWorker
+import com.iquintero.kavern.data.download.DownloadPaths
+import com.iquintero.kavern.data.download.DownloadRequestV2
+import com.iquintero.kavern.data.download.DownloadStorageManager
+import com.iquintero.kavern.data.download.DownloadWorkerV2
+import com.iquintero.kavern.data.download.strategies.EpubDownloadStrategyV2
+import com.iquintero.kavern.data.grimmory.GrimmoryServers
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.local.db.entity.LocalReaderProgressEntity
 import com.iquintero.kavern.data.repository.AuthRepositoryImpl
+import com.iquintero.kavern.domain.model.AppConfig
+import com.iquintero.kavern.domain.model.DownloadJobType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -69,7 +71,7 @@ class KavitaProfileIsolationTest {
                 val signedBackIn = signIn(server, accountId = 1, key = "rotated")
                 assertEquals(owner.profile, signedBackIn.profile)
                 assertEquals(12, database(signedBackIn).readerDao().getLocalProgress(chapterId)?.page)
-                assertTrue(KavernServices.get(context, signedBackIn).readerRepository.isPageDownloaded(chapterId, 0))
+                assertTrue(reader(signedBackIn).isPageDownloaded(chapterId, 0))
                 assertEquals("<p>First account</p>", storage.readText(stored.localPath))
                 assertEquals("first", owner.configFlow.first().apiKey)
                 assertEquals("rotated", signedBackIn.configFlow.first().apiKey)
@@ -91,6 +93,15 @@ class KavitaProfileIsolationTest {
                 database(owner).readerDao().upsertLocalProgress(LocalReaderProgressEntity(chapterId, page = 12))
                 signIn(secondServer, accountId = 1, key = "second")
 
+                // The app queues work of its own whenever an account becomes the active one, so what is already on its way is let go
+                // of first: what counts is whether the work of the inactive account sends anything.
+                WorkManager.getInstance(context).run {
+                    cancelAllWork().result.get(5, TimeUnit.SECONDS)
+                    pruneWork().result.get(5, TimeUnit.SECONDS)
+                }
+                delay(500)
+                val firstBefore = firstServer.requestCount
+                val secondBefore = secondServer.requestCount
                 val input = workDataOf(KavitaProfile.WORK_INPUT to owner.profile.id)
                 val sync = OneTimeWorkRequestBuilder<ProgressSyncWorker>().setInputData(input).build()
                 val download = OneTimeWorkRequestBuilder<DownloadWorkerV2>().setInputData(input).build()
@@ -99,8 +110,8 @@ class KavitaProfileIsolationTest {
 
                 assertEquals(WorkInfo.State.SUCCEEDED, awaitWork(workManager, sync.id))
                 assertEquals(WorkInfo.State.SUCCEEDED, awaitWork(workManager, download.id))
-                assertEquals(1, firstServer.requestCount)
-                assertEquals(1, secondServer.requestCount)
+                assertEquals(firstBefore, firstServer.requestCount)
+                assertEquals(secondBefore, secondServer.requestCount)
                 assertEquals(DownloadJobV2Entity.STATUS_PENDING, ownerDao.getJob(jobId)?.status)
                 assertEquals(12, database(owner).readerDao().getLocalProgress(chapterId)?.page)
             } finally {
@@ -117,18 +128,23 @@ class KavitaProfileIsolationTest {
         assertNotEquals(owner.profile, active.profile)
         assertNotEquals(DownloadPaths.baseDir(context, owner.profile), DownloadPaths.baseDir(context, active.profile))
         assertNull(database(active).readerDao().getLocalProgress(chapterId))
-        assertFalse(KavernServices.get(context, active).readerRepository.isPageDownloaded(chapterId, 0))
+        assertFalse(reader(active).isPageDownloaded(chapterId, 0))
         val otherPath = File(DownloadPaths.baseDir(context, active.profile), DownloadPaths.epubPageRelativePath(chapterId, null, chapterId, 0))
         assertFalse(otherPath.exists())
     }
 
-    private fun database(appPreferences: AppPreferences): KavernDatabase = KavernDatabase.getInstance(context, appPreferences.profile)
+    private val container = AppContainer.from(context)
+
+    private fun database(appPreferences: AppPreferences): KavernDatabase = container.database(appPreferences.profile)
+
+    private suspend fun reader(appPreferences: AppPreferences) = container.session(appPreferences.activeSessionFlow.first()).readerRepository
 
     private suspend fun enqueuePage(appPreferences: AppPreferences): Long {
-        val strategy = EpubDownloadStrategyV2(context, database(appPreferences).downloadV2Dao(), appPreferences)
+        val strategy =
+            EpubDownloadStrategyV2(context, database(appPreferences).downloadV2Dao(), appPreferences, testApis(), testConnectivity(), GrimmoryServers(testConnectivity()))
         return strategy.enqueue(
             DownloadRequestV2(
-                type = DownloadJobV2Entity.TYPE_CHAPTER,
+                type = DownloadJobType.Chapter,
                 format = strategy.key,
                 seriesId = chapterId,
                 chapterId = chapterId,
@@ -143,7 +159,12 @@ class KavitaProfileIsolationTest {
         key: String,
     ): AppPreferences {
         server.enqueue(MockResponse().setBody("""{"id":$accountId,"username":"reader","email":null}"""))
-        val verified = AuthRepositoryImpl(preferences).configure(AppConfig(server.url("/").toString(), key, key, 99))
+        val verified =
+            AuthRepositoryImpl(
+                preferences::updateKavitaConfig,
+                testApis(),
+                GrimmoryServers(testConnectivity()),
+            ).configure(AppConfig(server.url("/").toString(), key, key, 99))
         assertEquals(accountId, verified.userId)
         val session = preferences.activeSessionFlow.first()
         assertEquals(verified, session.config)
@@ -165,6 +186,11 @@ class KavitaProfileIsolationTest {
 
     private fun withServers(block: suspend (MockWebServer, MockWebServer) -> Unit) =
         runBlocking {
+            // Work that earlier tests left waiting would run against the servers made here and be counted as this test's requests.
+            WorkManager.getInstance(context).run {
+                cancelAllWork().result.get(5, TimeUnit.SECONDS)
+                pruneWork().result.get(5, TimeUnit.SECONDS)
+            }
             val original = preferences.configFlow.first()
             MockWebServer().use { first ->
                 MockWebServer().use { second ->

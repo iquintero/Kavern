@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -13,11 +14,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import coil.ImageLoader
 import coil.compose.LocalImageLoader
 import coil.request.CachePolicy
-import com.iquintero.kavern.core.cache.CacheManagerImpl
-import com.iquintero.kavern.core.cache.LibraryV2CacheKeys
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.core.storage.toKavita
 import com.iquintero.kavern.data.api.dto.SeriesDto
+import com.iquintero.kavern.data.cache.CacheManagerImpl
+import com.iquintero.kavern.data.cache.LibraryV2CacheKeys
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.CachedSeriesListRefEntity
 import com.iquintero.kavern.data.mapper.toDomain
@@ -25,9 +26,10 @@ import com.iquintero.kavern.data.repository.CollectionsRepositoryImpl
 import com.iquintero.kavern.data.repository.PersonRepositoryImpl
 import com.iquintero.kavern.data.repository.ReadingListRepositoryImpl
 import com.iquintero.kavern.data.repository.SeriesRepositoryImpl
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.Library
 import com.iquintero.kavern.domain.repository.LibraryRepository
-import com.iquintero.kavern.ui.library.LibraryV2Screen
+import com.iquintero.kavern.ui.home.HomeScreen
 import com.iquintero.kavern.ui.theme.KavernTheme
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -42,7 +44,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
-class LibraryHomeTest {
+class HomeScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -68,31 +70,28 @@ class LibraryHomeTest {
     }
 
     @Test
-    fun populatedCacheKeepsFailedSectionUntilServerReturnsSuccessfulEmptyList() {
+    fun aFailedRefreshKeepsWhatIsOnTheDeviceUntilTheServerAnswers() {
         val healthy = AtomicBoolean()
         withHome(response = { path ->
-            when (path) {
-                "/api/Series/on-deck" -> if (healthy.get()) jsonResponse("[]") else htmlResponse()
-                "/api/Series/recently-added-v2" -> jsonResponse("""[{"id":2,"name":"Fresh series"}]""")
+            when {
+                !healthy.get() -> htmlResponse()
+                path == "/api/Series/on-deck" -> jsonResponse("[]")
+                path == "/api/Series/recently-added-v2" -> jsonResponse("""[{"id":2,"name":"Fresh series"}]""")
                 else -> jsonResponse("[]")
             }
         }) {
             seedOnDeck()
             open()
-            val error = label(R.string.library_home_load_failed)
-            waitForText(error)
             waitForText("Cached series")
-            waitForText("Fresh series")
+            // The server gave something that is not a list, so what is kept stays, and there is nothing to be told about.
+            compose.onNodeWithText(label(R.string.library_home_load_failed)).assertDoesNotExist()
             assertEquals(listOf(1), cachedOnDeckIds())
             assertEquals(1L, cachedOnDeckUpdatedAt())
 
             healthy.set(true)
-            retry()
-            compose.waitUntil(timeoutMillis = 8000) {
-                compose.onAllNodesWithText("Cached series").fetchSemanticsNodes().isEmpty()
-            }
+            compose.onNodeWithContentDescription(label(R.string.home_refresh)).performClick()
+            waitForText("Fresh series")
             compose.onNodeWithText("Cached series").assertDoesNotExist()
-            compose.onNodeWithText(error).assertDoesNotExist()
             assertEquals(emptyList<Int>(), cachedOnDeckIds())
         }
     }
@@ -100,14 +99,14 @@ class LibraryHomeTest {
     private fun label(id: Int): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     private fun retry() {
-        compose.onNodeWithText(label(R.string.download_action_retry)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.download_action_retry)).performClick()
     }
 
     private fun waitForText(text: String) {
         compose.waitUntil(timeoutMillis = 8000) {
             compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(text).assertIsDisplayed()
     }
 
     private fun withHome(
@@ -133,17 +132,13 @@ class LibraryHomeTest {
     ) {
         private val context = InstrumentationRegistry.getInstrumentation().targetContext
         private val preferences = AppPreferences(context)
+        private val connectivity = testConnectivity()
+        private val apis = testApis(connectivity)
         private val database = Room.inMemoryDatabaseBuilder(context, KavernDatabase::class.java).build()
         private val dao = database.libraryV2Dao()
         private val cache = CacheManagerImpl(preferences, libraryV2Dao = dao, thumbnailsDir = null)
         private val config = AppConfig(server.url("/").toString(), "test-key", "", 1)
         private val loader = ImageLoader.Builder(context).networkCachePolicy(CachePolicy.DISABLED).build()
-        private val libraries =
-            object : LibraryRepository {
-                override suspend fun getLibraries(): List<Library> = emptyList()
-
-                override suspend fun hasLibraryAccess(libraryId: Int): Boolean = false
-            }
 
         fun seedOnDeck() =
             runBlocking {
@@ -166,16 +161,14 @@ class LibraryHomeTest {
         fun open() {
             compose.setContent {
                 CompositionLocalProvider(LocalImageLoader provides loader) {
-                    KavernTheme(darkTheme = true, dynamicColor = false) {
-                        LibraryV2Screen(
-                            libraryRepository = libraries,
-                            seriesRepository = SeriesRepositoryImpl(context, flowOf(config), cache),
-                            collectionsRepository = CollectionsRepositoryImpl(context, preferences),
-                            readingListRepository = ReadingListRepositoryImpl(context, preferences),
-                            personRepository = PersonRepositoryImpl(context, preferences),
+                    TestTheme(darkTheme = true, dynamicColor = false) {
+                        HomeScreen(
+                            seriesRepository = SeriesRepositoryImpl(flowOf(config.toKavita()), apis, connectivity, cache),
                             cacheManager = cache,
                             appPreferences = preferences,
                             onOpenSeries = {},
+                            onOpenHistory = {},
+                            onOpenSettings = {},
                         )
                     }
                 }

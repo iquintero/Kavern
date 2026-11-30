@@ -7,11 +7,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.iquintero.kavern.core.cache.CacheManagerImpl
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.di.AppContainer
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaProfile
 import com.iquintero.kavern.core.storage.KavitaSession
+import com.iquintero.kavern.data.cache.CacheManagerImpl
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.Collection
 import com.iquintero.kavern.ui.settings.screens.SettingsAdvancedScreen
 import com.iquintero.kavern.ui.theme.KavernTheme
@@ -49,9 +50,11 @@ class CollectionSettingsTest {
                         }
                 }
             val config = AppConfig(server.url("/").toString(), "original", "", 1)
-            val original = AppPreferences(context, KavitaSession(config, KavitaProfile.Legacy))
+            val originalSession = KavitaSession(config, KavitaProfile.Legacy)
+            val original = AppPreferences(context, originalSession)
             val secondConfig = config.copy(apiKey = "second", userId = 2)
-            val second = AppPreferences(context, KavitaSession(secondConfig, KavitaProfile(UUID.randomUUID().toString())))
+            val secondSession = KavitaSession(secondConfig, KavitaProfile(UUID.randomUUID().toString()))
+            val second = AppPreferences(context, secondSession)
             val active = mutableStateOf(original)
             val originalCollection = Collection(1, "Original account collection")
             val staleCollection = Collection(1, "Stale second account collection")
@@ -77,8 +80,9 @@ class CollectionSettingsTest {
                     second.setPrefetchCollectionsAll(false)
                 }
                 compose.setContent {
-                    KavernTheme(darkTheme = false, dynamicColor = false) {
-                        val prefs = active.value
+                    val prefs = active.value
+                    val session = remember(prefs) { runBlocking { AppContainer.from(context).session(if (prefs === original) originalSession else secondSession) } }
+                    TestTheme(darkTheme = false, dynamicColor = false, session = session) {
                         val cache = remember(prefs) { CacheManagerImpl(prefs, thumbnailsDir = null) }
                         SettingsAdvancedScreen(prefs, cache, onBack = {})
                     }

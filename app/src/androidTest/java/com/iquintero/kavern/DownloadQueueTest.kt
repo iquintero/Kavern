@@ -4,16 +4,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
-import com.iquintero.kavern.core.cache.CacheManagerImpl
-import com.iquintero.kavern.core.downloadv2.DownloadManagerV2
-import com.iquintero.kavern.core.downloadv2.DownloadPaths
-import com.iquintero.kavern.core.downloadv2.DownloadRequestV2
-import com.iquintero.kavern.core.downloadv2.DownloadStorageManager
-import com.iquintero.kavern.core.downloadv2.DownloadWorkerV2
-import com.iquintero.kavern.core.downloadv2.strategies.EpubDownloadStrategyV2
-import com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.di.AppContainer
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.data.cache.CacheManagerImpl
+import com.iquintero.kavern.data.download.DownloadManagerV2
+import com.iquintero.kavern.data.download.DownloadPaths
+import com.iquintero.kavern.data.download.DownloadRequestV2
+import com.iquintero.kavern.data.download.DownloadStorageManager
+import com.iquintero.kavern.data.download.DownloadWorkerV2
+import com.iquintero.kavern.data.download.strategies.EpubDownloadStrategyV2
+import com.iquintero.kavern.data.download.strategies.PdfDownloadStrategyV2
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity.Companion.STATUS_CANCELED
@@ -22,8 +22,10 @@ import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity.Companion.S
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity.Companion.STATUS_PAUSED
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity.Companion.STATUS_PENDING
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity.Companion.STATUS_RUNNING
+import com.iquintero.kavern.data.repository.DownloadsRepositoryImpl
+import com.iquintero.kavern.domain.model.AppConfig
+import com.iquintero.kavern.domain.model.DownloadJobType
 import com.iquintero.kavern.ui.download.DownloadQueueViewModel
-import com.iquintero.kavern.ui.download.DownloadQueueViewModelFactory
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -94,7 +96,7 @@ class DownloadQueueTest {
                     writeText("Previously downloaded PDF")
                 }
             try {
-                DownloadManagerV2.enqueueWorker(queue.preferences)
+                DownloadManagerV2.enqueueWorker(queue.preferences, queue.container.network)
                 queue.awaitFileCount(id, 2)
 
                 queue.viewModel.cancelTask(id)
@@ -160,7 +162,7 @@ class DownloadQueueTest {
             val id = queue.enqueue(pageCount = 1, schedule = false)
             assertEquals(1, queue.dao.transitionJob(id, listOf(STATUS_PENDING), STATUS_RUNNING))
 
-            DownloadManagerV2.enqueueWorker(queue.preferences)
+            DownloadManagerV2.enqueueWorker(queue.preferences, queue.container.network)
 
             assertEquals(1, queue.awaitStatus(id, STATUS_COMPLETED).completedItems)
         }
@@ -232,15 +234,20 @@ class DownloadQueueTest {
         val preferences: AppPreferences,
     ) {
         private val context = preferences.appContext
-        val dao = KavernDatabase.getInstance(context, preferences.profile).downloadV2Dao()
+        val container = AppContainer.from(context)
+        private val database = container.database(preferences.profile)
+        val dao = database.downloadV2Dao()
         val viewModel =
-            DownloadQueueViewModelFactory
-                .create(preferences, CacheManagerImpl(preferences, thumbnailsDir = null))
-                .create(DownloadQueueViewModel::class.java)
-        private val strategy = EpubDownloadStrategyV2(context, dao, preferences)
-        private val pdfStrategy = PdfDownloadStrategyV2(context, dao, preferences)
+            DownloadQueueViewModel(
+                DownloadsRepositoryImpl(database, DownloadStorageManager(context, preferences)),
+                CacheManagerImpl(preferences, thumbnailsDir = null),
+                { DownloadManagerV2.enqueueWorker(preferences, container.network) },
+                preferences.kavitaConfigFlow,
+            )
+        private val strategy = EpubDownloadStrategyV2(context, dao, preferences, container.kavitaApis, container.connectivity, container.grimmory)
+        private val pdfStrategy = PdfDownloadStrategyV2(context, dao, preferences, container.kavitaApis, container.connectivity)
         private val strategies = listOf(strategy, pdfStrategy).associateBy { it.key }
-        private val manager = DownloadManagerV2(preferences, strategies)
+        private val manager = DownloadManagerV2(preferences, container.network, strategies)
         private val jobIds = mutableListOf<Long>()
 
         suspend fun enqueue(
@@ -251,7 +258,7 @@ class DownloadQueueTest {
             val chapterId = Random.nextInt(1_000_000, Int.MAX_VALUE)
             val request =
                 DownloadRequestV2(
-                    type = DownloadJobV2Entity.TYPE_CHAPTER,
+                    type = DownloadJobType.Chapter,
                     format = format,
                     seriesId = chapterId,
                     chapterId = chapterId,

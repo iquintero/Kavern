@@ -22,11 +22,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.iquintero.kavern.core.network.KavitaApiFactory
-import com.iquintero.kavern.core.network.forKavita
+import com.iquintero.kavern.core.network.forServerCa
 import com.iquintero.kavern.core.network.readKavitaCaCertificate
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.storage.toKavita
+import com.iquintero.kavern.data.grimmory.GrimmoryServers
 import com.iquintero.kavern.data.repository.AuthRepositoryImpl
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.ui.reader.screen.KavitaWebResources
 import com.iquintero.kavern.ui.settings.screens.SettingsServerScreen
 import com.iquintero.kavern.ui.theme.KavernTheme
@@ -101,18 +102,18 @@ class KavitaSettingsTest {
                 assertEquals(
                     2,
                     runBlocking {
-                        KavitaApiFactory
-                            .createAuthenticated(saved.value)
+                        testApis()
+                            .createAuthenticated(saved.value.toKavita())
                             .getAccount()
                             .body()
                             ?.id
                     },
                 )
                 val request = Request.Builder().url(server.url("/cover")).build()
-                OkHttpClient().forKavita(saved.value).newCall(request).execute().use { response ->
+                OkHttpClient().forServerCa(saved.value.toKavita()).newCall(request).execute().use { response ->
                     assertEquals("cover", response.body?.string())
                 }
-                val resources = KavitaWebResources(saved.value)
+                val resources = KavitaWebResources(saved.value.toKavita(), OkHttpClient().forServerCa(saved.value.toKavita()))
                 val embedded = resources.fetch(server.url("/epub-image"))
                 assertEquals("image/png", embedded?.mimeType)
                 assertEquals("epub-image", embedded?.data?.bufferedReader()?.use { it.readText() })
@@ -130,7 +131,7 @@ class KavitaSettingsTest {
         MockWebServer().use { server ->
             server.usePrivateCa(authority, "wrong.example")
             val url = server.url("/")
-            val calls = OkHttpClient().forKavita(configWithCa(url.toString(), authority))
+            val calls = OkHttpClient().forServerCa(configWithCa(url.toString(), authority).toKavita())
 
             assertThrows(SSLPeerUnverifiedException::class.java) {
                 calls.newCall(Request.Builder().url(url).build()).execute().close()
@@ -149,7 +150,7 @@ class KavitaSettingsTest {
                 val url = server.url("/")
                 val otherUrl = other.url("/")
                 server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", otherUrl))
-                val calls = OkHttpClient().forKavita(configWithCa(url.toString(), authority))
+                val calls = OkHttpClient().forServerCa(configWithCa(url.toString(), authority).toKavita())
 
                 assertThrows(SSLPeerUnverifiedException::class.java) {
                     calls.newCall(Request.Builder().url(url).build()).execute().close()
@@ -254,11 +255,11 @@ class KavitaSettingsTest {
             }
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides testRegistry) {
-                KavernTheme(darkTheme = true, dynamicColor = false) {
+                TestTheme(darkTheme = true, dynamicColor = false) {
                     Surface(Modifier.fillMaxSize()) {
                         SettingsServerScreen(
                             configFlow = saved,
-                            authRepository = AuthRepositoryImpl { saved.value = it },
+                            authRepository = AuthRepositoryImpl({ saved.value = it }, testApis(), GrimmoryServers(testConnectivity())),
                             onBack = {},
                             onLogout = {},
                         )

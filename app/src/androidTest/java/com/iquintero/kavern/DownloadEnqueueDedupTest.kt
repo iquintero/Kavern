@@ -3,11 +3,12 @@ package com.iquintero.kavern
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.iquintero.kavern.core.downloadv2.DownloadRequestV2
-import com.iquintero.kavern.core.downloadv2.strategies.PdfDownloadStrategyV2
 import com.iquintero.kavern.core.storage.AppPreferences
+import com.iquintero.kavern.data.download.DownloadRequestV2
+import com.iquintero.kavern.data.download.strategies.PdfDownloadStrategyV2
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
+import com.iquintero.kavern.domain.model.DownloadJobType
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -18,7 +19,7 @@ import org.junit.runner.RunWith
 class DownloadEnqueueDedupTest {
     private fun request(chapterId: Int) =
         DownloadRequestV2(
-            type = DownloadJobV2Entity.TYPE_CHAPTER,
+            type = DownloadJobType.Chapter,
             format = PdfDownloadStrategyV2.FORMAT_PDF,
             seriesId = 1,
             volumeId = 2,
@@ -30,7 +31,7 @@ class DownloadEnqueueDedupTest {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val database = Room.inMemoryDatabaseBuilder(context, KavernDatabase::class.java).build()
             try {
-                block(PdfDownloadStrategyV2(context, database.downloadV2Dao(), AppPreferences(context)), database)
+                block(PdfDownloadStrategyV2(context, database.downloadV2Dao(), AppPreferences(context), testApis(), testConnectivity()), database)
             } finally {
                 database.close()
             }

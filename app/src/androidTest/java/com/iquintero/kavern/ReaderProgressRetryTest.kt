@@ -9,14 +9,14 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import androidx.work.workDataOf
-import com.iquintero.kavern.core.di.KavernServices
-import com.iquintero.kavern.core.network.ServerReachability
-import com.iquintero.kavern.core.storage.AppConfig
+import com.iquintero.kavern.core.di.AppContainer
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.storage.KavitaProfile
+import com.iquintero.kavern.core.storage.KavitaSession
 import com.iquintero.kavern.core.sync.ProgressSyncWorker
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.LocalReaderProgressEntity
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.ReaderProgress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -57,7 +57,7 @@ class ReaderProgressRetryTest {
                     },
                 )
             fixture.storeProgress(FIRST_CHAPTER)
-            ProgressSyncWorker.enqueue(fixture.context, fixture.profile)
+            ProgressSyncWorker.enqueue(fixture.context, fixture.profile, fixture.container.network)
             try {
                 assertTrue(firstSyncStarted.await(10, TimeUnit.SECONDS))
 
@@ -127,7 +127,7 @@ class ReaderProgressRetryTest {
                 })
             fixture.storeProgress(FIRST_CHAPTER)
             fixture.storeProgress(SECOND_CHAPTER)
-            ProgressSyncWorker.enqueue(fixture.context, fixture.profile)
+            ProgressSyncWorker.enqueue(fixture.context, fixture.profile, fixture.container.network)
 
             await {
                 val workers = fixture.workManager.getWorkInfosForUniqueWork(fixture.uniqueWork).get(5, TimeUnit.SECONDS)
@@ -168,7 +168,7 @@ class ReaderProgressRetryTest {
                 })
             fixture.storeProgress(FIRST_CHAPTER)
             fixture.storeProgress(SECOND_CHAPTER)
-            ProgressSyncWorker.enqueue(fixture.context, fixture.profile)
+            ProgressSyncWorker.enqueue(fixture.context, fixture.profile, fixture.container.network)
 
             await {
                 val workers = fixture.workManager.getWorkInfosForUniqueWork(fixture.uniqueWork).get(5, TimeUnit.SECONDS)
@@ -185,10 +185,10 @@ class ReaderProgressRetryTest {
             val port = fixture.server.port
             // Reading offline across two chapters, then the app is closed: only the stored rows remain.
             fixture.server.shutdown()
-            ServerReachability.reset()
+            fixture.container.reachability.reset()
             fixture.storeProgress(FIRST_CHAPTER)
             fixture.storeProgress(SECOND_CHAPTER)
-            ProgressSyncWorker.enqueue(fixture.context, fixture.profile)
+            ProgressSyncWorker.enqueue(fixture.context, fixture.profile, fixture.container.network)
 
             await {
                 val work =
@@ -210,8 +210,8 @@ class ReaderProgressRetryTest {
                         204
                     })
                 returned.start(port)
-                ServerReachability.reset()
-                ProgressSyncWorker.enqueue(fixture.context, fixture.profile, retryNow = true)
+                fixture.container.reachability.reset()
+                ProgressSyncWorker.enqueue(fixture.context, fixture.profile, fixture.container.network, retryNow = true)
 
                 await {
                     fixture.dao.getLocalProgress(FIRST_CHAPTER) == null && fixture.dao.getLocalProgress(SECOND_CHAPTER) == null
@@ -231,14 +231,13 @@ class ReaderProgressRetryTest {
                 try {
                     preferences.updateKavitaConfig(AppConfig(server.url("/").toString(), "test-key", "test-key", 1))
                     preferences.setOfflineMode(false)
-                    val fixture = Fixture(server, AppPreferences(context, preferences.activeSessionFlow.first()))
+                    val session = preferences.activeSessionFlow.first()
+                    val fixture = Fixture(server, AppPreferences(context, session), session)
+                    fixture.forgetWork()
                     try {
                         block(fixture)
                     } finally {
-                        fixture.workManager
-                            .cancelUniqueWork(fixture.uniqueWork)
-                            .result
-                            .get(5, TimeUnit.SECONDS)
+                        fixture.forgetWork()
                         fixture.dao.clearLocalProgress(FIRST_CHAPTER)
                         fixture.dao.clearLocalProgress(SECOND_CHAPTER)
                     }
@@ -252,13 +251,21 @@ class ReaderProgressRetryTest {
     private class Fixture(
         val server: MockWebServer,
         preferences: AppPreferences,
+        session: KavitaSession,
     ) {
         val context = preferences.appContext
+        val container = AppContainer.from(context).also { it.reachability.reset() }
         val profile = preferences.profile
         val workManager = WorkManager.getInstance(context)
         val uniqueWork = "kavern_progress_sync-${profile.id}"
-        val dao = KavernDatabase.getInstance(context, profile).readerDao()
-        val repository = KavernServices.get(context, preferences).readerRepository
+        val dao = container.database(profile).readerDao()
+        val repository = container.session(session).readerRepository
+
+        /** Work that earlier tests left under the same name would be counted as this test's. */
+        fun forgetWork() {
+            workManager.cancelUniqueWork(uniqueWork).result.get(5, TimeUnit.SECONDS)
+            workManager.pruneWork().result.get(5, TimeUnit.SECONDS)
+        }
 
         suspend fun storeProgress(chapterId: Int) {
             dao.upsertLocalProgress(

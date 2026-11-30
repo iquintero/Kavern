@@ -6,8 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.iquintero.kavern.core.storage.AppConfig
 import com.iquintero.kavern.core.storage.ReaderThemeMode
+import com.iquintero.kavern.core.storage.toKavita
+import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.ReaderPageResult
 import com.iquintero.kavern.ui.reader.model.ReaderFontOption
 import com.iquintero.kavern.ui.reader.screen.ReaderWebView
@@ -135,24 +136,26 @@ class EpubWebViewTest {
     ): ReaderFixture {
         val fixture = ReaderFixture(page, initialScrollId)
         compose.setContent {
-            val currentPage = fixture.page.value
-            ReaderWebView(
-                html = currentPage.html,
-                fontSize = 18f,
-                lineHeight = 1.4f,
-                paddingPx = 8f,
-                fontOption = fixture.font.value,
-                textAlignCss = "left",
-                themeMode = ReaderThemeMode.Light,
-                config = config,
-                fromOffline = currentPage.fromOffline,
-                offlineAssetPaths = currentPage.offlineAssetPaths,
-                onToggleOverlay = {},
-                pendingScrollY = null,
-                onWebViewReady = { fixture.webView = it },
-                pendingScrollId = fixture.scrollId.value,
-                onConsumeScrollId = { fixture.scrollId.value = null },
-            )
+            TestTheme(darkTheme = false) {
+                val currentPage = fixture.page.value
+                ReaderWebView(
+                    html = currentPage.html,
+                    fontSize = 18f,
+                    lineHeight = 1.4f,
+                    paddingPx = 8f,
+                    fontOption = fixture.font.value,
+                    textAlignCss = "left",
+                    themeMode = ReaderThemeMode.Light,
+                    config = config?.toKavita(),
+                    fromOffline = currentPage.fromOffline,
+                    offlineAssetPaths = currentPage.offlineAssetPaths,
+                    onToggleOverlay = {},
+                    pendingScrollY = null,
+                    onWebViewReady = { fixture.webView = it },
+                    pendingScrollId = fixture.scrollId.value,
+                    onConsumeScrollId = { fixture.scrollId.value = null },
+                )
+            }
         }
         compose.waitForIdle()
         return fixture
