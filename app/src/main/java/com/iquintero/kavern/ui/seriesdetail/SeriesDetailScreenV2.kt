@@ -167,8 +167,6 @@ fun SeriesDetailScreenV2(
     var coverExpanded by remember { mutableStateOf(false) }
     var showCollectionDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
-    var showDownloadVolumeDialog by remember { mutableStateOf(false) }
-    var showVolumeActionsDialog by remember { mutableStateOf(false) }
     var showDownloadTreeDialog by remember { mutableStateOf(false) }
     var downloadVolumeState by remember { mutableStateOf(DownloadState.None) }
     var selectedVolume by remember { mutableStateOf<com.iquintero.kavern.data.api.dto.VolumeDto?>(null) }
@@ -687,8 +685,6 @@ fun SeriesDetailScreenV2(
                                                     items = list,
                                                 )
                                             selectedVolume = volume
-                                            showDownloadVolumeDialog = true
-                                            showVolumeActionsDialog = true
                                         }
                                     },
                                 )
@@ -1275,228 +1271,34 @@ fun SeriesDetailScreenV2(
                     )
                 }
             }
-            if (showDownloadVolumeDialog) {
-                val volume = selectedVolume
-                AlertDialog(
-                    onDismissRequest = {
-                        showDownloadVolumeDialog = false
-                        selectedVolume = null
-                    },
-                    title = {
-                        val titleRes =
-                            when (downloadVolumeState) {
-                                DownloadState.Complete -> com.iquintero.kavern.R.string.series_detail_remove_volume_title
-                                DownloadState.Partial -> com.iquintero.kavern.R.string.series_detail_resume_volume_title
-                                DownloadState.None -> com.iquintero.kavern.R.string.series_detail_download_volume_title
-                            }
-                        Text(stringResource(titleRes))
-                    },
-                    text = {
-                        val volLabel =
-                            volume
-                                ?.name
-                                ?.takeIf { it.isNotBlank() }
-                                ?: volume
-                                    ?.let { volumeNumberText(it) }
-                                    ?.let { number ->
-                                        context.getString(com.iquintero.kavern.R.string.series_detail_vol_short, number)
-                                    }
-                                ?: context.getString(com.iquintero.kavern.R.string.series_detail_vol_short_plain)
-                        val bodyRes =
-                            when (downloadVolumeState) {
-                                DownloadState.Complete -> com.iquintero.kavern.R.string.series_detail_remove_volume_body
-                                DownloadState.Partial -> com.iquintero.kavern.R.string.series_detail_resume_volume_body
-                                DownloadState.None -> com.iquintero.kavern.R.string.series_detail_download_volume_body
-                            }
-                        Text(text = stringResource(bodyRes, volLabel))
-                    },
-                    confirmButton = {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            val confirmRes =
-                                when (downloadVolumeState) {
-                                    DownloadState.Complete -> com.iquintero.kavern.R.string.series_detail_remove_volume_confirm
-                                    DownloadState.Partial -> com.iquintero.kavern.R.string.series_detail_resume_volume_confirm
-                                    DownloadState.None -> com.iquintero.kavern.R.string.series_detail_download_volume_confirm
+            selectedVolume?.let { volume ->
+                val format = uiState.detail?.series?.format
+                VolumeActionsDialog(
+                    volumeId = volume.id,
+                    label =
+                        volume.name?.takeIf { it.isNotBlank() }
+                            ?: volumeNumberText(volume)?.let { context.getString(com.iquintero.kavern.R.string.series_detail_vol_short, it) }
+                            ?: context.getString(com.iquintero.kavern.R.string.series_detail_vol_short_plain),
+                    state = downloadVolumeState,
+                    seriesId = seriesId,
+                    offlineMode = offlineMode,
+                    signedIn = config.isConfigured,
+                    downloads = downloads,
+                    volumes = volumes,
+                    scope = scope,
+                    onDownload = {
+                        when (val plan = KavitaDownloads.plan(format, seriesId, volume)) {
+                            KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
+                            KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
+                            is KavitaDownloadPlan.Requests ->
+                                scope.launch {
+                                    plan.requests.forEach { downloadManagerV2.enqueue(it) }
+                                    context.showToast(com.iquintero.kavern.R.string.download_queued)
                                 }
-                            Button(
-                                onClick = {
-                                    showDownloadVolumeDialog = false
-                                    showVolumeActionsDialog = false
-                                    selectedVolume = null
-                                    val volume = volume ?: return@Button
-                                    if (downloadVolumeState == DownloadState.Complete) {
-                                        scope.launch {
-                                            downloads.forgetVolume(volume.id)
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.settings_downloads_clear_downloaded_toast),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                        }
-                                        return@Button
-                                    }
-                                    if (offlineMode) {
-                                        Toast
-                                            .makeText(
-                                                context,
-                                                context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                        return@Button
-                                    }
-                                    val detail = uiState.detail
-                                    when (val plan = KavitaDownloads.plan(detail?.series?.format, detail?.series?.id ?: seriesId, volume)) {
-                                        KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
-                                        KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
-                                        is KavitaDownloadPlan.Requests ->
-                                            scope.launch {
-                                                plan.requests.forEach { downloadManagerV2.enqueue(it) }
-                                                context.showToast(com.iquintero.kavern.R.string.download_queued)
-                                            }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(confirmRes))
-                            }
-                            if (showVolumeActionsDialog) {
-                                OutlinedButton(
-                                    onClick = {
-                                        showDownloadVolumeDialog = false
-                                        showVolumeActionsDialog = false
-                                        val volume = volume ?: return@OutlinedButton
-                                        if (offlineMode) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@OutlinedButton
-                                        }
-                                        if (!config.isConfigured) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.general_no_server_logged_in),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@OutlinedButton
-                                        }
-                                        scope.launch {
-                                            val resp =
-                                                volumes.markVolumeRead(seriesId, volume.id, read = true)
-                                            if (resp is ChangeResult.Done) {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.series_detail_mark_volume_read),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                viewModel.reload()
-                                            } else {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.general_error),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                            }
-                                        }
-                                        selectedVolume = null
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(stringResource(com.iquintero.kavern.R.string.series_detail_mark_volume_read))
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        showDownloadVolumeDialog = false
-                                        showVolumeActionsDialog = false
-                                        val volume = volume ?: return@OutlinedButton
-                                        if (offlineMode) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@OutlinedButton
-                                        }
-                                        if (!config.isConfigured) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.general_no_server_logged_in),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@OutlinedButton
-                                        }
-                                        scope.launch {
-                                            val resp =
-                                                volumes.markVolumeRead(seriesId, volume.id, read = false)
-                                            if (resp is ChangeResult.Done) {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.series_detail_mark_volume_unread),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                viewModel.reload()
-                                            } else {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.general_error),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                            }
-                                        }
-                                        selectedVolume = null
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(stringResource(com.iquintero.kavern.R.string.series_detail_mark_volume_unread))
-                                }
-                            }
-                            if (downloadVolumeState == DownloadState.Partial) {
-                                OutlinedButton(
-                                    onClick = {
-                                        showDownloadVolumeDialog = false
-                                        showVolumeActionsDialog = false
-                                        val volume = volume ?: return@OutlinedButton
-                                        scope.launch {
-                                            downloads.forgetVolume(volume.id)
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.settings_downloads_clear_downloaded_toast),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                        }
-                                        selectedVolume = null
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(stringResource(com.iquintero.kavern.R.string.series_detail_remove_volume_confirm))
-                                }
-                            }
-                            TextButton(
-                                onClick = {
-                                    showDownloadVolumeDialog = false
-                                    showVolumeActionsDialog = false
-                                    selectedVolume = null
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(com.iquintero.kavern.R.string.general_cancel))
-                            }
                         }
                     },
+                    onChanged = { viewModel.reload() },
+                    onDismiss = { selectedVolume = null },
                 )
             }
             if (showDownloadTreeDialog) {
