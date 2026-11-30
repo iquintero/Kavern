@@ -38,6 +38,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iquintero.kavern.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
@@ -91,22 +93,26 @@ internal fun PdfPageViewer(
         }
     }
 
+    // A renderer has one page open at a time, and a render that was replaced by a newer one is not stopped until it is done.
+    val renderLock = remember { Mutex() }
     LaunchedEffect(pageIndex, rendererHolder.value) {
         val holder = rendererHolder.value ?: return@LaunchedEffect
         val (renderer, _) = holder
         if (renderer.pageCount == 0) return@LaunchedEffect
         val idx = pageIndex.coerceIn(0, renderer.pageCount - 1)
-        withContext(Dispatchers.IO) {
-            renderer.openPage(idx).use { page ->
-                val scale = max(1f, targetWidthPx.toFloat() / page.width.toFloat())
-                val targetWidth = (page.width * scale).toInt().coerceAtLeast(1)
-                val targetHeight = (page.height * scale).toInt().coerceAtLeast(1)
-                val bitmap =
-                    Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
-                bitmap.eraseColor(android.graphics.Color.WHITE)
-                val matrix = Matrix().apply { setScale(scale, scale) }
-                page.render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                imageBitmap = bitmap.asImageBitmap()
+        renderLock.withLock {
+            withContext(Dispatchers.IO) {
+                renderer.openPage(idx).use { page ->
+                    val scale = max(1f, targetWidthPx.toFloat() / page.width.toFloat())
+                    val targetWidth = (page.width * scale).toInt().coerceAtLeast(1)
+                    val targetHeight = (page.height * scale).toInt().coerceAtLeast(1)
+                    val bitmap =
+                        Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(android.graphics.Color.WHITE)
+                    val matrix = Matrix().apply { setScale(scale, scale) }
+                    page.render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    imageBitmap = bitmap.asImageBitmap()
+                }
             }
         }
         onPageChanged(idx, renderer.pageCount)
