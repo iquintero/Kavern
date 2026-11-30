@@ -10,6 +10,10 @@ Run the instrumented tests for a change to the reader, downloads, background wor
 sign-in or settings, a screen's behaviour, or anything that talks to a server: those are the things the unit tests cannot
 exercise. They take about 80 seconds. The unit tests alone are enough for a change to pure logic.
 
+`FakeGrimmory` (a Grimmory server on MockWebServer: sign-in, books, EPUB files) and `withGrimmory { }` give a test an app signed in
+to it, with the saved server, downloads and background work put back afterwards. Its `stall` makes the server accept a connection and
+say nothing, for tests of a server that is there but silent.
+
 The instrumented tests share one app container, so a test that starts background work has to clear it first
 (`WorkManager.cancelAllWork()` and `pruneWork()`, and `AppContainer.from(context).reachability.reset()`).
 
