@@ -5,6 +5,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import java.io.IOException
+import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
 
 /** The parts of an EPUB the app needs: its spine files, which are its pages, and its table of contents. */
@@ -17,10 +18,17 @@ internal class GrimmoryEpub(
 ) {
     /** The index of the spine file that [href] points into (an anchor is ignored), or -1. */
     fun pageOf(href: String): Int {
-        val file = href.substringBefore('#')
+        val file = decoded(href.substringBefore('#'))
         return spine.indexOfFirst { it == file || it.endsWith("/$file") || file.endsWith("/$it") }
     }
 }
+
+/**
+ * An href as the book's own files name it. Hrefs in a package are addresses, so a file called "Bane's end.htm" is written
+ * "Bane%27s%20end.htm"; the paths asked of the server are built from the real name, so they have to be turned back first or
+ * the percent signs would be encoded a second time. A plus sign is a plus sign here, not a space.
+ */
+internal fun decoded(href: String): String = runCatching { URLDecoder.decode(href.replace("+", "%2B"), "UTF-8") }.getOrDefault(href)
 
 /** Reads and remembers the structure of the EPUBs on a Grimmory server. */
 internal class GrimmoryEpubs(
@@ -48,8 +56,8 @@ internal class GrimmoryEpubs(
         val info = client.getObject("api/v1/epub/$bookId/info")
         val root = info.str("rootPath").orEmpty().trim('/')
         val rooted = { href: String -> if (root.isEmpty() || href.startsWith("$root/")) href else "$root/$href" }
-        val spine = info.objects("spine").mapNotNull { it.str("href") }.map(rooted)
-        val sizeOf = info.objects("manifest").mapNotNull { item -> item.str("href")?.let { rooted(it) to (item.num("size")?.toLong() ?: 0L) } }.toMap()
+        val spine = info.objects("spine").mapNotNull { it.str("href") }.map { rooted(decoded(it)) }
+        val sizeOf = info.objects("manifest").mapNotNull { item -> item.str("href")?.let { rooted(decoded(it)) to (item.num("size")?.toLong() ?: 0L) } }.toMap()
         // Grimmory's own table of contents repeats the book title for every entry, so the book's own is read.
         return GrimmoryEpub(spine, readContents(bookId, info) ?: info.obj("toc")?.objects("children").orEmpty(), spine.map { sizeOf[it] ?: 0L })
     }
@@ -63,7 +71,7 @@ internal class GrimmoryEpubs(
         val nav = manifest.firstOrNull { it.str("properties")?.split(' ')?.contains("nav") == true }
         val ncx = manifest.firstOrNull { it.str("mediaType") == "application/x-dtbncx+xml" }
         val source = nav ?: ncx ?: return null
-        val href = source.str("href") ?: return null
+        val href = decoded(source.str("href") ?: return null)
         return try {
             val text = client.open("api/v1/epub/$bookId/file/${href.trimStart('/')}").use { it.body?.string().orEmpty() }
             val xml = Jsoup.parse(text, "", Parser.xmlParser())

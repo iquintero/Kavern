@@ -63,7 +63,7 @@ internal class GrimmoryReading(
         page: Int,
     ): String {
         val file = epubs.of(bookId).spine.getOrNull(page) ?: throw GrimmoryHttpException(NOT_FOUND)
-        val html = client.open("api/v1/epub/$bookId/file/${encodePath(file)}").use { it.body?.string().orEmpty() }
+        val html = client.open("api/v1/epub/$bookId/file/$file").use { it.body?.string().orEmpty() }
         val document = Jsoup.parse(html)
         document.outputSettings().prettyPrint(false)
         document.getAllElements().forEach { element ->
