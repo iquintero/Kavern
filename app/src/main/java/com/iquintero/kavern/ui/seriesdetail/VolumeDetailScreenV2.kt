@@ -962,16 +962,6 @@ fun VolumeDetailScreenV2(
     }
 }
 
-private fun isItemPathPresent(path: String?): Boolean {
-    if (path.isNullOrBlank()) return false
-    return if (path.startsWith("content://")) {
-        true
-    } else {
-        val normalized = path.removePrefix("file://")
-        java.io.File(normalized).exists()
-    }
-}
-
 private suspend fun applyLocalProgress(
     volume: com.iquintero.kavern.data.api.dto.VolumeDto,
     readerRepository: ReaderRepository,

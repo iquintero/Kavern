@@ -162,7 +162,6 @@ fun SeriesDetailScreenV2(
         initial = KavitaConfig.None,
     )
     val offlineMode by appPreferences.offlineModeFlow.collectAsState(initial = false)
-    val haptics = LocalHapticFeedback.current
     var summaryExpanded by remember { mutableStateOf(false) }
     var coverExpanded by remember { mutableStateOf(false) }
     var showCollectionDialog by remember { mutableStateOf(false) }
@@ -187,6 +186,18 @@ fun SeriesDetailScreenV2(
             onRefresh = { viewModel.reload(forceRefresh = true) },
         )
     val downloadManagerV2 = session.downloads
+    val tabContext =
+        SeriesTabContext(
+            seriesId = seriesId,
+            detail = uiState.detail,
+            config = config,
+            offlineMode = offlineMode,
+            downloadedItems = downloadedItemsBySeries.value,
+            services = SeriesTabServices(downloads, downloadManagerV2, volumes, scope),
+            canUseServer = session.connectivity::canUseServer,
+            onReload = { viewModel.reload() },
+            onOpenReader = onOpenReader,
+        )
     LaunchedEffect(selectedSpecialChapter?.id, offlineMode, config.serverUrl, config.apiKey, config.caCertificate) {
         val chapter = selectedSpecialChapter ?: return@LaunchedEffect
         if (offlineMode) return@LaunchedEffect
@@ -554,473 +565,31 @@ fun SeriesDetailScreenV2(
                                 }
                             }
                             if (selectedTab == SeriesDetailTab.Books && (booksCount ?: 0) > 0) {
-                                val volumes = detail?.detail?.volumes.orEmpty()
-                                LaunchedEffect(volumes, downloadedItemsBySeries.value) {
-                                    val format = Format.fromId(detail?.series?.format)
-                                    val items = downloadedItemsBySeries.value
-                                    val grouped =
-                                        items
-                                            .filter { it.volumeId != null }
-                                            .groupBy { it.volumeId!! }
-                                    volumes.forEach { volume ->
-                                        val list = grouped[volume.id].orEmpty()
-                                        val state =
-                                            DownloadStateResolver.resolveVolumeState(
-                                                format = format,
-                                                volume = volume,
-                                                items = list,
-                                            )
-                                        volumeDownloadStates[volume.id] = state
-                                    }
-                                }
-                                VolumeGridRow(
-                                    volumes = volumes,
-                                    config = config,
-                                    seriesCoverUrl = series?.id?.let { seriesCoverUrl(config, it) },
-                                    downloadStates = volumeDownloadStates,
-                                    onOpenVolume = { volume ->
-                                        VolumeDetailCache.put(
-                                            appPreferences.profile,
-                                            VolumeDetailPayload(
-                                                seriesId = seriesId,
-                                                libraryId = detail?.series?.libraryId,
-                                                volume = volume,
-                                                formatId = detail?.series?.format,
-                                            ),
-                                        )
-                                        onOpenVolume(volume.id)
-                                    },
-                                    onLongPressVolume = { volume ->
-                                        scope.launch {
-                                            val format = Format.fromId(detail?.series?.format)
-                                            val list =
-                                                downloadedItemsBySeries.value.filter { it.volumeId == volume.id }
-                                            downloadVolumeState =
-                                                DownloadStateResolver.resolveVolumeState(
-                                                    format = format,
-                                                    volume = volume,
-                                                    items = list,
-                                                )
-                                            selectedVolume = volume
-                                        }
+                                SeriesBooksTab(
+                                    env = tabContext,
+                                    profile = appPreferences.profile,
+                                    volumeDownloadStates = volumeDownloadStates,
+                                    onOpenVolume = onOpenVolume,
+                                    onLongPressVolume = { volume, state ->
+                                        downloadVolumeState = state
+                                        selectedVolume = volume
                                     },
                                 )
                             }
                             if (selectedTab == SeriesDetailTab.Chapters) {
-                                val chapters = detail?.detail?.chapters.orEmpty()
-                                val chapterDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
-                                LaunchedEffect(chapters, downloadedItemsBySeries.value) {
-                                    val format = Format.fromId(detail?.series?.format)
-                                    val items = downloadedItemsBySeries.value
-                                    val grouped = items.groupBy { it.chapterId }
-                                    chapters.forEach { chapter ->
-                                        val list = grouped[chapter.id].orEmpty()
-                                        val state =
-                                            DownloadStateResolver.resolveChapterState(
-                                                format = format,
-                                                chapter = chapter,
-                                                items = list,
-                                            )
-                                        chapterDownloadStates[chapter.id] = state
-                                    }
-                                }
-                                ChapterCompactList(
-                                    chapters = chapters,
-                                    downloadStates = chapterDownloadStates,
-                                    onChapterClick = onChapterClick@{ chapter, _ ->
-                                        val isSingleFile =
-                                            DownloadStateResolver.isSingleFileFormat(
-                                                Format.fromId(detail?.series?.format),
-                                            )
-                                        val pdfDownloaded =
-                                            if (isSingleFile) {
-                                                downloadedItemsBySeries.value.any { item ->
-                                                    item.chapterId == chapter.id &&
-                                                        item.type ==
-                                                        DownloadItemType.File &&
-                                                        item.status ==
-                                                        DownloadItemStatus.Completed &&
-                                                        isItemPathPresent(item.localPath)
-                                                }
-                                            } else {
-                                                false
-                                            }
-                                        val pagesDownloaded =
-                                            downloadedItemsBySeries.value.any { item ->
-                                                item.chapterId == chapter.id &&
-                                                    item.status ==
-                                                    DownloadItemStatus.Completed &&
-                                                    isItemPathPresent(item.localPath)
-                                            }
-                                        if ((offlineMode || !session.connectivity.canUseServer()) && !(isSingleFile && pdfDownloaded) && !pagesDownloaded) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.reader_page_not_downloaded),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@onChapterClick
-                                        }
-                                        val page = chapter.pagesRead ?: 0
-                                        onOpenReader(
-                                            chapter.id,
-                                            page,
-                                            seriesId,
-                                            chapter.volumeId ?: 0,
-                                            detail?.series?.format,
-                                        )
-                                    },
-                                    onToggleDownload = onToggleDownload@{ chapter, isDownloaded ->
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        if (offlineMode) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@onToggleDownload
-                                        }
-                                        if (!KavitaDownloads.supports(detail?.series?.format)) {
-                                            context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
-                                            return@onToggleDownload
-                                        }
-                                        if (isDownloaded) {
-                                            scope.launch {
-                                                downloads.forgetChapter(chapter.id)
-                                                context.showToast(com.iquintero.kavern.R.string.settings_downloads_clear_downloaded_toast)
-                                            }
-                                            return@onToggleDownload
-                                        }
-                                        when (val plan = KavitaDownloads.plan(detail?.series?.format, seriesId, listOf(chapter to chapter.volumeId))) {
-                                            KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
-                                            KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
-                                            is KavitaDownloadPlan.Requests ->
-                                                scope.launch {
-                                                    plan.requests.forEach { downloadManagerV2.enqueue(it) }
-                                                    context.showToast(com.iquintero.kavern.R.string.download_queued)
-                                                }
-                                        }
-                                    },
-                                    onUpdateProgress = onUpdateProgress@{ chapter, pageNum ->
-                                        if (offlineMode) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@onUpdateProgress
-                                        }
-                                        if (!config.isConfigured) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.general_no_server_logged_in),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@onUpdateProgress
-                                        }
-                                        val pages = chapter.pages ?: 0
-                                        if (pages <= 0) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.series_detail_pages_unavailable),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@onUpdateProgress
-                                        }
-                                        val libraryId = detail?.series?.libraryId
-                                        if (libraryId == null || chapter.volumeId == null) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    context.getString(com.iquintero.kavern.R.string.general_error),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            return@onUpdateProgress
-                                        }
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        scope.launch {
-                                            val targetPage = if (pageNum <= 0) 0 else pages
-                                            val resp =
-                                                volumes.setProgress(
-                                                    com.iquintero.kavern.data.api.dto.ReaderProgressDto(
-                                                        libraryId = libraryId,
-                                                        seriesId = seriesId,
-                                                        volumeId = chapter.volumeId,
-                                                        chapterId = chapter.id,
-                                                        pageNum = targetPage,
-                                                        bookScrollId = null,
-                                                    ),
-                                                )
-                                            if (resp is ChangeResult.Done) {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(
-                                                            if (targetPage > 0) {
-                                                                com.iquintero.kavern.R.string.general_mark_read
-                                                            } else {
-                                                                com.iquintero.kavern.R.string.general_mark_unread
-                                                            },
-                                                        ),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                viewModel.reload()
-                                            } else {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.general_error),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                            }
-                                        }
-                                    },
-                                )
+                                SeriesChaptersTab(tabContext)
                             }
                             if (selectedTab == SeriesDetailTab.Specials) {
-                                val specials = detail?.detail?.specials.orEmpty()
-                                val specialDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
-                                var selectedSpecial by remember { mutableStateOf<com.iquintero.kavern.data.api.dto.ChapterDto?>(null) }
-                                var specialDownloadState by remember { mutableStateOf(DownloadState.None) }
-                                LaunchedEffect(specials, downloadedItemsBySeries.value) {
-                                    val format = Format.fromId(detail?.series?.format)
-                                    val items = downloadedItemsBySeries.value
-                                    val grouped = items.groupBy { it.chapterId }
-                                    specials.forEach { chapter ->
-                                        val list = grouped[chapter.id].orEmpty()
-                                        val state =
-                                            DownloadStateResolver.resolveChapterState(
-                                                format = format,
-                                                chapter = chapter,
-                                                items = list,
-                                            )
-                                        specialDownloadStates[chapter.id] = state
-                                    }
-                                }
-                                if (selectedSpecialChapter != null) {
-                                    val chapter = selectedSpecialChapter
-                                    val downloadedPages =
-                                        downloadedItemsBySeries.value
-                                            .filter { it.chapterId == chapter?.id }
-                                            .filter { item ->
-                                                item.status ==
-                                                    DownloadItemStatus.Completed &&
-                                                    isItemPathPresent(item.localPath)
-                                            }.mapNotNull { it.page }
-                                            .toSet()
-                                    ChapterPagesSection(
-                                        chapter = chapter,
-                                        chapterIndex = selectedSpecialIndex ?: 0,
-                                        downloadedPages = downloadedPages,
-                                        pageTitles = chapter?.id?.let { specialPageTitleCache[it] },
-                                        onTogglePageDownload = { target, page, isDownloaded ->
-                                            if (offlineMode) {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                return@ChapterPagesSection
-                                            }
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            if (isDownloaded) {
-                                                scope.launch {
-                                                    downloads.forgetChapterPage(target.id, page)
-                                                }
-                                            } else {
-                                                val format = Format.fromId(detail?.series?.format)
-                                                if (format != Format.Epub) {
-                                                    Toast
-                                                        .makeText(
-                                                            context,
-                                                            context.getString(com.iquintero.kavern.R.string.general_not_implemented),
-                                                            Toast.LENGTH_SHORT,
-                                                        ).show()
-                                                    return@ChapterPagesSection
-                                                }
-                                                scope.launch {
-                                                    val request =
-                                                        DownloadRequestV2(
-                                                            type = DownloadJobType.Chapter,
-                                                            format = KavitaDownloads.formatKey(detail?.series?.format),
-                                                            seriesId = seriesId,
-                                                            volumeId = target.volumeId,
-                                                            chapterId = target.id,
-                                                            pageIndex = page,
-                                                        )
-                                                    downloadManagerV2.enqueue(request)
-                                                }
-                                            }
-                                        },
-                                        onUpdateProgress = { target, pageNum ->
-                                            if (offlineMode) {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                return@ChapterPagesSection
-                                            }
-                                            if (!config.isConfigured) {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.general_no_server_logged_in),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                return@ChapterPagesSection
-                                            }
-                                            val libraryId = detail?.series?.libraryId
-                                            if (libraryId == null) {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.general_error),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                return@ChapterPagesSection
-                                            }
-                                            val markRead = pageNum > (target.pagesRead ?: 0)
-                                            scope.launch {
-                                                val resp =
-                                                    volumes.setProgress(
-                                                        com.iquintero.kavern.data.api.dto.ReaderProgressDto(
-                                                            libraryId = libraryId,
-                                                            seriesId = seriesId,
-                                                            volumeId = target.volumeId,
-                                                            chapterId = target.id,
-                                                            pageNum = pageNum,
-                                                            bookScrollId = null,
-                                                        ),
-                                                    )
-                                                if (resp is ChangeResult.Done) {
-                                                    selectedSpecialChapter =
-                                                        target.copy(pagesRead = pageNum)
-                                                    Toast
-                                                        .makeText(
-                                                            context,
-                                                            context.getString(
-                                                                if (markRead) {
-                                                                    com.iquintero.kavern.R.string.general_mark_read
-                                                                } else {
-                                                                    com.iquintero.kavern.R.string.general_mark_unread
-                                                                },
-                                                            ),
-                                                            Toast.LENGTH_SHORT,
-                                                        ).show()
-                                                    viewModel.reload()
-                                                } else {
-                                                    Toast
-                                                        .makeText(
-                                                            context,
-                                                            context.getString(com.iquintero.kavern.R.string.general_error),
-                                                            Toast.LENGTH_SHORT,
-                                                        ).show()
-                                                }
-                                            }
-                                        },
-                                        onOpenPage = { target, page ->
-                                            val isSingleFile =
-                                                DownloadStateResolver.isSingleFileFormat(
-                                                    Format.fromId(detail?.series?.format),
-                                                )
-                                            val pdfDownloaded =
-                                                if (isSingleFile) {
-                                                    downloadedItemsBySeries.value.any { item ->
-                                                        item.chapterId == target.id &&
-                                                            item.type ==
-                                                            DownloadItemType.File &&
-                                                            item.status ==
-                                                            DownloadItemStatus.Completed &&
-                                                            isItemPathPresent(item.localPath)
-                                                    }
-                                                } else {
-                                                    false
-                                                }
-                                            if ((offlineMode || !session.connectivity.canUseServer()) && !(isSingleFile && pdfDownloaded) && !downloadedPages.contains(page)) {
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(com.iquintero.kavern.R.string.reader_page_not_downloaded),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                return@ChapterPagesSection
-                                            }
-                                            onOpenReader(
-                                                target.id,
-                                                page,
-                                                seriesId,
-                                                target.volumeId ?: 0,
-                                                detail?.series?.format,
-                                            )
-                                        },
-                                        onBack = {
-                                            selectedSpecialChapter = null
-                                            selectedSpecialIndex = null
-                                        },
-                                    )
-                                } else {
-                                    SpecialsGridRow(
-                                        specials = specials,
-                                        config = config,
-                                        seriesCoverUrl = series?.id?.let { seriesCoverUrl(config, it) },
-                                        downloadStates = specialDownloadStates,
-                                        onSelectSpecial = { chapter, index ->
-                                            selectedSpecialChapter = chapter
-                                            selectedSpecialIndex = index
-                                        },
-                                        onLongPressSpecial = { chapter ->
-                                            scope.launch {
-                                                val format = Format.fromId(detail?.series?.format)
-                                                val list =
-                                                    downloadedItemsBySeries.value.filter { it.chapterId == chapter.id }
-                                                specialDownloadState =
-                                                    DownloadStateResolver.resolveChapterState(
-                                                        format = format,
-                                                        chapter = chapter,
-                                                        items = list,
-                                                    )
-                                                selectedSpecial = chapter
-                                            }
-                                        },
-                                    )
-                                }
-                                selectedSpecial?.let { chapter ->
-                                    ChapterDownloadDialog(
-                                        state = specialDownloadState,
-                                        label =
-                                            chapter.titleName?.takeIf { it.isNotBlank() }
-                                                ?: chapter.title?.takeIf { it.isNotBlank() }
-                                                ?: chapter.range?.takeIf { it.isNotBlank() }
-                                                ?: context.getString(
-                                                    com.iquintero.kavern.R.string.series_detail_chapter_fallback,
-                                                    specials.indexOf(chapter).coerceAtLeast(0) + 1,
-                                                ),
-                                        onDownload = {
-                                            if (offlineMode) {
-                                                context.showToast(com.iquintero.kavern.R.string.general_offline_mode)
-                                            } else {
-                                                when (val plan = KavitaDownloads.plan(detail?.series?.format, seriesId, listOf(chapter to chapter.volumeId))) {
-                                                    KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
-                                                    KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
-                                                    is KavitaDownloadPlan.Requests ->
-                                                        scope.launch {
-                                                            plan.requests.forEach { downloadManagerV2.enqueue(it) }
-                                                            context.showToast(com.iquintero.kavern.R.string.download_queued)
-                                                        }
-                                                }
-                                            }
-                                        },
-                                        onRemove = { scope.launch { downloads.forgetChapter(chapter.id) } },
-                                        onDismiss = { selectedSpecial = null },
-                                    )
-                                }
+                                SeriesSpecialsTab(
+                                    env = tabContext,
+                                    selectedChapter = selectedSpecialChapter,
+                                    selectedIndex = selectedSpecialIndex,
+                                    onSelect = { chapter, index ->
+                                        selectedSpecialChapter = chapter
+                                        selectedSpecialIndex = index
+                                    },
+                                    pageTitles = specialPageTitleCache,
+                                )
                             }
                             if (selectedTab == SeriesDetailTab.Related) {
                                 RelatedCollectionsSection(
@@ -1134,13 +703,13 @@ fun SeriesDetailScreenV2(
     }
 }
 
-private fun android.content.Context.showToast(
+internal fun android.content.Context.showToast(
     @androidx.annotation.StringRes message: Int,
 ) {
     Toast.makeText(this, getString(message), Toast.LENGTH_SHORT).show()
 }
 
-private fun isItemPathPresent(path: String?): Boolean {
+internal fun isItemPathPresent(path: String?): Boolean {
     if (path.isNullOrBlank()) return false
     return if (path.startsWith("content://")) {
         true
@@ -1268,7 +837,7 @@ private fun webUrl(
 }
 
 @Composable
-private fun VolumeGridRow(
+internal fun VolumeGridRow(
     volumes: List<com.iquintero.kavern.data.api.dto.VolumeDto>,
     config: KavitaConfig,
     seriesCoverUrl: String?,
@@ -1398,7 +967,7 @@ private fun VolumeGridRow(
 }
 
 @Composable
-private fun SpecialsGridRow(
+internal fun SpecialsGridRow(
     specials: List<com.iquintero.kavern.data.api.dto.ChapterDto>,
     config: KavitaConfig,
     seriesCoverUrl: String?,
