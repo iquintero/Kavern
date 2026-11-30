@@ -1,4 +1,19 @@
-# Testing Checklist
+# Testing
+
+## Automated checks
+
+Run `scripts/verify.sh` before committing a change. It runs spotless, detekt and the unit tests, then the instrumented tests
+(`app/src/androidTest`) on the connected emulator or device. `--fast` skips the instrumented tests; `--ui` runs only them
+(`--class com.iquintero.kavern.SomeTest` narrows it).
+
+Run the instrumented tests for a change to the reader, downloads, background work (sync, download workers), the database,
+sign-in or settings, a screen's behaviour, or anything that talks to a server: those are the things the unit tests cannot
+exercise. They take about 80 seconds. The unit tests alone are enough for a change to pure logic.
+
+The instrumented tests share one app container, so a test that starts background work has to clear it first
+(`WorkManager.cancelAllWork()` and `pruneWork()`, and `AppContainer.from(context).reachability.reset()`).
+
+## Manual checklist
 
 Use this list as a quick manual QA guide. Mark items as you verify them.
 
