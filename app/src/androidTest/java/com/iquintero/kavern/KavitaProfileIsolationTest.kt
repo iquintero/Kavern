@@ -101,9 +101,8 @@ class KavitaProfileIsolationTest {
         withServers { firstServer, secondServer ->
             val owner = signIn(firstServer, accountId = 1, key = "first")
             val ownerDao = database(owner).downloadV2Dao()
-            val jobId = enqueuePage(owner)
+            var jobId = 0L
             try {
-                database(owner).readerDao().upsertLocalProgress(LocalReaderProgressEntity(chapterId, page = 12))
                 signIn(secondServer, accountId = 1, key = "second")
 
                 // The app queues work of its own whenever an account becomes the active one, so what is already on its way is let go
@@ -113,6 +112,10 @@ class KavitaProfileIsolationTest {
                     pruneWork().result.get(5, TimeUnit.SECONDS)
                 }
                 delay(500)
+                // Only now does the first account have something waiting: while it was the active one, the app's own work would
+                // have sent it, and rightly so.
+                jobId = enqueuePage(owner)
+                database(owner).readerDao().upsertLocalProgress(LocalReaderProgressEntity(chapterId, page = 12))
                 val firstBefore = firstServer.requestCount
                 val secondBefore = secondServer.requestCount
                 val input = workDataOf(KavitaProfile.WORK_INPUT to owner.profile.id)
@@ -129,8 +132,10 @@ class KavitaProfileIsolationTest {
                 assertEquals(12, database(owner).readerDao().getLocalProgress(chapterId)?.page)
             } finally {
                 database(owner).readerDao().clearLocalProgress(chapterId)
-                ownerDao.clearItemsForJob(jobId)
-                ownerDao.deleteJob(jobId)
+                if (jobId != 0L) {
+                    ownerDao.clearItemsForJob(jobId)
+                    ownerDao.deleteJob(jobId)
+                }
             }
         }
 
