@@ -6,7 +6,6 @@ import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import java.io.IOException
 import java.net.URLDecoder
-import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 /** The parts of an EPUB the app needs: its spine files, which are its pages, and its table of contents. */
@@ -31,9 +30,6 @@ internal class GrimmoryEpub(
  */
 internal fun decoded(href: String): String = runCatching { URLDecoder.decode(href.replace("+", "%2B"), "UTF-8") }.getOrDefault(href)
 
-/** A path of a book's files as a URL path: each part encoded once. */
-internal fun encodePath(path: String): String = path.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-
 /** Reads and remembers the structure of the EPUBs on a Grimmory server. */
 internal class GrimmoryEpubs(
     private val client: GrimmoryClient,
@@ -56,45 +52,7 @@ internal class GrimmoryEpubs(
             null
         }
 
-    private fun load(bookId: Int): GrimmoryEpub =
-        try {
-            fromInfo(bookId)
-        } catch (failed: GrimmoryHttpException) {
-            // The server's summary of a book can fail on a file the book is allowed to have (a manifest item with a media type it
-            // does not know) while the book's files are still served one by one, so the package is read here instead.
-            if (failed.code !in SERVER_ERRORS) throw failed
-            try {
-                fromPackage(bookId)
-            } catch (_: IOException) {
-                throw failed
-            }
-        }
-
-    /** The structure of a book read from its own package: container.xml names the OPF, whose manifest and spine give the rest. */
-    private fun fromPackage(bookId: Int): GrimmoryEpub {
-        val container = readXml("api/v1/epub/$bookId/file/META-INF/container.xml")
-        val opfPath = decoded(container.selectFirst("rootfile")?.attr("full-path").orEmpty()).trimStart('/')
-        if (opfPath.isEmpty()) throw IOException("The book names no package file")
-        val base = opfPath.substringBeforeLast('/', "")
-        val opf = readXml("api/v1/epub/$bookId/file/${encodePath(opfPath)}")
-        val manifest =
-            opf.select("manifest > item").associate { item ->
-                item.attr("id") to
-                    mapOf(
-                        "href" to joinPath(base, item.attr("href")),
-                        "mediaType" to item.attr("media-type"),
-                        "properties" to item.attr("properties"),
-                    )
-            }
-        val spine = opf.select("spine > itemref").mapNotNull { manifest[it.attr("idref")]?.get("href") }.map { decoded(it) }
-        if (spine.isEmpty()) throw IOException("The book has nothing to read")
-        val info = mapOf("manifest" to manifest.values.toList())
-        return GrimmoryEpub(spine, readContents(bookId, info).orEmpty())
-    }
-
-    private fun readXml(path: String): Document = Jsoup.parse(client.open(path).use { it.body?.string().orEmpty() }, "", Parser.xmlParser())
-
-    private fun fromInfo(bookId: Int): GrimmoryEpub {
+    private fun load(bookId: Int): GrimmoryEpub {
         val info = client.getObject("api/v1/epub/$bookId/info")
         val root = info.str("rootPath").orEmpty().trim('/')
         val rooted = { href: String -> if (root.isEmpty() || href.startsWith("$root/")) href else "$root/$href" }
@@ -173,8 +131,4 @@ internal class GrimmoryEpubs(
         base: String,
         path: String,
     ): String = if (path.isEmpty() || path.startsWith("/") || base.isEmpty() || path.startsWith("$base/")) path.trimStart('/') else "$base/$path"
-
-    private companion object {
-        val SERVER_ERRORS = 500..599
-    }
 }

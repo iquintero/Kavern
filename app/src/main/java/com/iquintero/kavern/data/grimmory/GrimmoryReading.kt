@@ -4,6 +4,7 @@ import com.iquintero.kavern.domain.model.ReaderTocItem
 import org.jsoup.Jsoup
 import org.jsoup.nodes.DataNode
 import java.net.URI
+import java.net.URLEncoder
 
 /** Where a reader was in a book, as the server remembers it. */
 internal data class GrimmoryPlace(
@@ -173,6 +174,8 @@ internal class GrimmoryReading(
                 "url(\"${resourceUrl(bookId, from, value)}\")"
             }
         }
+
+    private fun encodePath(path: String): String = path.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
 
     private fun epochOf(text: String): Long =
         runCatching {
