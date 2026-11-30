@@ -64,6 +64,13 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
+    packaging {
+        // Compressed in the APK, and unpacked when the app is installed: about half the download for the same app. The
+        // default for this minSdk is to keep the code uncompressed so it can be used straight from the APK.
+        dex.useLegacyPackaging = true
+        jniLibs.useLegacyPackaging = true
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
