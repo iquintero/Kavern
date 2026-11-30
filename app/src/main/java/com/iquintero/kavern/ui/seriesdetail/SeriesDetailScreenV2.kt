@@ -867,7 +867,6 @@ fun SeriesDetailScreenV2(
                             if (selectedTab == SeriesDetailTab.Specials) {
                                 val specials = detail?.detail?.specials.orEmpty()
                                 val specialDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
-                                var showSpecialDialog by remember { mutableStateOf(false) }
                                 var selectedSpecial by remember { mutableStateOf<com.iquintero.kavern.data.api.dto.ChapterDto?>(null) }
                                 var specialDownloadState by remember { mutableStateOf(DownloadState.None) }
                                 LaunchedEffect(specials, downloadedItemsBySeries.value) {
@@ -1071,128 +1070,38 @@ fun SeriesDetailScreenV2(
                                                         items = list,
                                                     )
                                                 selectedSpecial = chapter
-                                                showSpecialDialog = true
                                             }
                                         },
                                     )
                                 }
-                                if (showSpecialDialog) {
-                                    val chapter = selectedSpecial
-                                    AlertDialog(
-                                        onDismissRequest = {
-                                            showSpecialDialog = false
-                                            selectedSpecial = null
-                                        },
-                                        title = {
-                                            val titleRes =
-                                                when (specialDownloadState) {
-                                                    DownloadState.Complete ->
-                                                        com.iquintero.kavern.R.string.series_detail_remove_chapter_title
-                                                    DownloadState.Partial ->
-                                                        com.iquintero.kavern.R.string.series_detail_resume_chapter_title
-                                                    DownloadState.None ->
-                                                        com.iquintero.kavern.R.string.series_detail_download_chapter_title
-                                                }
-                                            Text(stringResource(titleRes))
-                                        },
-                                        text = {
-                                            val label =
-                                                chapter
-                                                    ?.titleName
-                                                    ?.takeIf { it.isNotBlank() }
-                                                    ?: chapter
-                                                        ?.title
-                                                        ?.takeIf { it.isNotBlank() }
-                                                    ?: chapter
-                                                        ?.range
-                                                        ?.takeIf { it.isNotBlank() }
-                                                    ?: stringResource(
-                                                        com.iquintero.kavern.R.string.series_detail_chapter_fallback,
-                                                        (specials.indexOf(chapter).coerceAtLeast(0) + 1),
-                                                    )
-                                            val bodyRes =
-                                                when (specialDownloadState) {
-                                                    DownloadState.Complete ->
-                                                        com.iquintero.kavern.R.string.series_detail_remove_chapter_body
-                                                    DownloadState.Partial ->
-                                                        com.iquintero.kavern.R.string.series_detail_resume_chapter_body
-                                                    DownloadState.None ->
-                                                        com.iquintero.kavern.R.string.series_detail_download_chapter_body
-                                                }
-                                            Text(stringResource(bodyRes, label))
-                                        },
-                                        confirmButton = {
-                                            val confirmRes =
-                                                when (specialDownloadState) {
-                                                    DownloadState.Complete ->
-                                                        com.iquintero.kavern.R.string.series_detail_remove_chapter_confirm
-                                                    DownloadState.Partial ->
-                                                        com.iquintero.kavern.R.string.series_detail_resume_chapter_confirm
-                                                    DownloadState.None ->
-                                                        com.iquintero.kavern.R.string.series_detail_download_chapter_confirm
-                                                }
-                                            Button(
-                                                onClick = {
-                                                    showSpecialDialog = false
-                                                    val target = chapter ?: return@Button
-                                                    if (specialDownloadState == DownloadState.Complete) {
+                                selectedSpecial?.let { chapter ->
+                                    ChapterDownloadDialog(
+                                        state = specialDownloadState,
+                                        label =
+                                            chapter.titleName?.takeIf { it.isNotBlank() }
+                                                ?: chapter.title?.takeIf { it.isNotBlank() }
+                                                ?: chapter.range?.takeIf { it.isNotBlank() }
+                                                ?: context.getString(
+                                                    com.iquintero.kavern.R.string.series_detail_chapter_fallback,
+                                                    specials.indexOf(chapter).coerceAtLeast(0) + 1,
+                                                ),
+                                        onDownload = {
+                                            if (offlineMode) {
+                                                context.showToast(com.iquintero.kavern.R.string.general_offline_mode)
+                                            } else {
+                                                when (val plan = KavitaDownloads.plan(detail?.series?.format, seriesId, listOf(chapter to chapter.volumeId))) {
+                                                    KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
+                                                    KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
+                                                    is KavitaDownloadPlan.Requests ->
                                                         scope.launch {
-                                                            downloads.forgetChapter(target.id)
+                                                            plan.requests.forEach { downloadManagerV2.enqueue(it) }
+                                                            context.showToast(com.iquintero.kavern.R.string.download_queued)
                                                         }
-                                                        selectedSpecial = null
-                                                        return@Button
-                                                    }
-                                                    if (offlineMode) {
-                                                        Toast
-                                                            .makeText(
-                                                                context,
-                                                                context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                                                Toast.LENGTH_SHORT,
-                                                            ).show()
-                                                        return@Button
-                                                    }
-                                                    val detail = uiState.detail
-                                                    when (val plan = KavitaDownloads.plan(detail?.series?.format, seriesId, listOf(target to target.volumeId))) {
-                                                        KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
-                                                        KavitaDownloadPlan.NoPages -> context.showToast(com.iquintero.kavern.R.string.series_detail_pages_unavailable)
-                                                        is KavitaDownloadPlan.Requests ->
-                                                            scope.launch {
-                                                                plan.requests.forEach { downloadManagerV2.enqueue(it) }
-                                                                context.showToast(com.iquintero.kavern.R.string.download_queued)
-                                                            }
-                                                    }
-                                                    selectedSpecial = null
-                                                },
-                                            ) {
-                                                Text(stringResource(confirmRes))
-                                            }
-                                        },
-                                        dismissButton = {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                if (specialDownloadState == DownloadState.Partial) {
-                                                    Button(
-                                                        onClick = {
-                                                            showSpecialDialog = false
-                                                            val target = chapter ?: return@Button
-                                                            scope.launch {
-                                                                downloads.forgetChapter(target.id)
-                                                            }
-                                                            selectedSpecial = null
-                                                        },
-                                                    ) {
-                                                        Text(stringResource(com.iquintero.kavern.R.string.series_detail_remove_chapter_confirm))
-                                                    }
-                                                }
-                                                Button(
-                                                    onClick = {
-                                                        showSpecialDialog = false
-                                                        selectedSpecial = null
-                                                    },
-                                                ) {
-                                                    Text(stringResource(com.iquintero.kavern.R.string.general_cancel))
                                                 }
                                             }
                                         },
+                                        onRemove = { scope.launch { downloads.forgetChapter(chapter.id) } },
+                                        onDismiss = { selectedSpecial = null },
                                     )
                                 }
                             }
