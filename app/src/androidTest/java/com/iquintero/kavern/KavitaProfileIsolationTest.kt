@@ -45,6 +45,19 @@ class KavitaProfileIsolationTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val preferences = AppPreferences(context)
     private val chapterId = 17342
+    private val accounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    private fun answerAccounts() =
+        object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                val id = accounts[request.getHeader("x-api-key")]
+                return if (request.requestUrl?.encodedPath.equals("/api/Account", ignoreCase = true) && id != null) {
+                    MockResponse().setHeader("Content-Type", "application/json").setBody("""{"id":$id,"username":"reader","email":null}""")
+                } else {
+                    MockResponse().setResponseCode(404)
+                }
+            }
+        }
 
     @Test
     fun keepsDownloadsAndProgressSeparateAcrossAccountsAndServers() =
@@ -158,7 +171,9 @@ class KavitaProfileIsolationTest {
         accountId: Int,
         key: String,
     ): AppPreferences {
-        server.enqueue(MockResponse().setBody("""{"id":$accountId,"username":"reader","email":null}"""))
+        // Answered by key rather than queued: the app sends requests of its own once an account is active, and one of those must not
+        // take the answer meant for the sign-in.
+        accounts[key] = accountId
         val verified =
             AuthRepositoryImpl(
                 preferences::updateKavitaConfig,
@@ -194,6 +209,8 @@ class KavitaProfileIsolationTest {
             val original = preferences.configFlow.first()
             MockWebServer().use { first ->
                 MockWebServer().use { second ->
+                    first.dispatcher = answerAccounts()
+                    second.dispatcher = answerAccounts()
                     first.start()
                     second.start()
                     try {
