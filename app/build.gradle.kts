@@ -55,6 +55,15 @@ android {
 
     val releaseSigning = signingConfigs.getByName("release")
 
+    sourceSets {
+        // Migration tests open a database as an old version had it, from the schema kept for that version. Only debug builds carry them.
+        getByName("debug").assets.srcDir("$projectDir/schemas")
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -104,6 +113,11 @@ aboutLibraries {
     }
 }
 
+ksp {
+    // The schema of every version, kept in git, so that a migration can be tested against the real thing.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     val roomVersion = "2.8.4"
     implementation("androidx.room:room-runtime:$roomVersion")
@@ -148,6 +162,9 @@ dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("org.jsoup:jsoup:1.22.2")
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation(libs.androidx.junit)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
