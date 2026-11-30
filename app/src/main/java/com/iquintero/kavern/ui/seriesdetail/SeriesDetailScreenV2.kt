@@ -174,9 +174,6 @@ fun SeriesDetailScreenV2(
     var selectedVolume by remember { mutableStateOf<com.iquintero.kavern.data.api.dto.VolumeDto?>(null) }
     var selectedSpecialChapter by remember { mutableStateOf<com.iquintero.kavern.data.api.dto.ChapterDto?>(null) }
     var selectedSpecialIndex by remember { mutableStateOf<Int?>(null) }
-    var downloadTreeNodes by remember { mutableStateOf<List<FileNode>>(emptyList()) }
-    var downloadTreeLoading by remember { mutableStateOf(false) }
-    val expandedPaths = remember { mutableStateMapOf<String, Boolean>() }
     val specialPageTitleCache = remember(seriesId) { mutableStateMapOf<Int, Map<Int, String>>() }
     val volumeDownloadStates = remember { mutableStateMapOf<Int, DownloadState>() }
     val downloads = remember(session) { session.downloadsRepository }
@@ -204,19 +201,6 @@ fun SeriesDetailScreenV2(
         if (pages <= 0) return@LaunchedEffect
         val tocItems = (volumes.bookContents(chapter.id) ?: return@LaunchedEffect).flatMap { flattenToc(it) }
         specialPageTitleCache[chapter.id] = buildPageTitleMap(context, pages, tocItems)
-    }
-    LaunchedEffect(showDownloadTreeDialog) {
-        if (!showDownloadTreeDialog) return@LaunchedEffect
-        downloadTreeLoading = true
-        val root =
-            withContext(Dispatchers.IO) {
-                val dir = DownloadPaths.seriesDir(context.applicationContext, appPreferences.profile, seriesId)
-                if (dir.exists()) buildFileTree(dir) else null
-            }
-        downloadTreeNodes = root?.let { listOf(it) } ?: emptyList()
-        expandedPaths.clear()
-        root?.let { expandedPaths[it.path] = true }
-        downloadTreeLoading = false
     }
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -1516,79 +1500,7 @@ fun SeriesDetailScreenV2(
                 )
             }
             if (showDownloadTreeDialog) {
-                AlertDialog(
-                    onDismissRequest = { showDownloadTreeDialog = false },
-                    title = { Text(stringResource(com.iquintero.kavern.R.string.series_detail_download_tree_title)) },
-                    text = {
-                        if (downloadTreeLoading) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                LoadingIndicator()
-                            }
-                        } else if (downloadTreeNodes.isEmpty()) {
-                            Text(stringResource(com.iquintero.kavern.R.string.series_detail_download_tree_empty))
-                        } else {
-                            val expandedSnapshot = expandedPaths.toMap()
-                            val flatNodes =
-                                remember(downloadTreeNodes, expandedSnapshot) {
-                                    flattenTree(downloadTreeNodes, expandedSnapshot)
-                                }
-                            androidx.compose.foundation.lazy.LazyColumn(
-                                modifier = Modifier.heightIn(max = 420.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                items(flatNodes) { (node, depth) ->
-                                    val indent = (depth * 12).dp
-                                    val isExpanded = expandedPaths[node.path] == true
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(start = indent, top = 2.dp, bottom = 2.dp)
-                                                .clickable(enabled = node.isDir) {
-                                                    expandedPaths[node.path] = !isExpanded
-                                                },
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        if (node.isDir) {
-                                            Icon(
-                                                imageVector =
-                                                    if (isExpanded) {
-                                                        Icons.Filled.ExpandLess
-                                                    } else {
-                                                        Icons.Filled.ExpandMore
-                                                    },
-                                                contentDescription = null,
-                                            )
-                                        } else {
-                                            Spacer(modifier = Modifier.width(24.dp))
-                                        }
-                                        Text(
-                                            text = node.name,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Text(
-                                            text = formatBytes(node.size),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { showDownloadTreeDialog = false }) {
-                            Text(stringResource(com.iquintero.kavern.R.string.general_close))
-                        }
-                    },
-                )
+                DownloadTreeDialog(seriesId = seriesId, profile = appPreferences.profile, onDismiss = { showDownloadTreeDialog = false })
             }
         }
     }
@@ -1725,49 +1637,6 @@ private fun webUrl(
     if (!config.isConfigured || libraryId == null) return null
     val base = if (config.serverUrl.endsWith("/")) config.serverUrl.dropLast(1) else config.serverUrl
     return "$base/library/$libraryId/series/$seriesId"
-}
-
-private data class FileNode(
-    val name: String,
-    val path: String,
-    val isDir: Boolean,
-    val size: Long,
-    val children: List<FileNode> = emptyList(),
-)
-
-private fun buildFileTree(root: File): FileNode {
-    val children =
-        if (root.isDirectory) {
-            root
-                .listFiles()
-                ?.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase(Locale.getDefault()) })
-                ?.map { buildFileTree(it) }
-                .orEmpty()
-        } else {
-            emptyList()
-        }
-    return FileNode(
-        name = root.name,
-        path = root.absolutePath,
-        isDir = root.isDirectory,
-        size = if (root.isFile) root.length() else children.sumOf { it.size },
-        children = children,
-    )
-}
-
-private fun flattenTree(
-    nodes: List<FileNode>,
-    expanded: Map<String, Boolean>,
-    depth: Int = 0,
-    out: MutableList<Pair<FileNode, Int>> = mutableListOf(),
-): List<Pair<FileNode, Int>> {
-    nodes.forEach { node ->
-        out.add(node to depth)
-        if (node.isDir && expanded[node.path] == true) {
-            flattenTree(node.children, expanded, depth + 1, out)
-        }
-    }
-    return out
 }
 
 @Composable
