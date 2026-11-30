@@ -166,7 +166,6 @@ fun SeriesDetailScreenV2(
     var summaryExpanded by remember { mutableStateOf(false) }
     var coverExpanded by remember { mutableStateOf(false) }
     var showCollectionDialog by remember { mutableStateOf(false) }
-    var showMenu by remember { mutableStateOf(false) }
     var showDownloadTreeDialog by remember { mutableStateOf(false) }
     var downloadVolumeState by remember { mutableStateOf(DownloadState.None) }
     var selectedVolume by remember { mutableStateOf<com.iquintero.kavern.data.api.dto.VolumeDto?>(null) }
@@ -206,35 +205,14 @@ fun SeriesDetailScreenV2(
         Column(
             modifier = Modifier.fillMaxSize(),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = null)
-                }
-                Box {
-                    IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = null)
-                    }
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(com.iquintero.kavern.R.string.series_download_all)) },
-                            onClick = {
-                                showMenu = false
-                                if (offlineMode) {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    return@DropdownMenuItem
-                                }
+            SeriesTopBar(
+                onBack = onBack,
+                actions =
+                    SeriesMenuActions(
+                        onDownloadAll = {
+                            if (offlineMode) {
+                                context.showToast(com.iquintero.kavern.R.string.general_offline_mode)
+                            } else {
                                 val detail = uiState.detail
                                 when (val plan = KavitaDownloads.plan(detail?.series?.format, detail?.series?.id ?: seriesId, KavitaDownloads.chaptersOf(detail?.detail))) {
                                     KavitaDownloadPlan.Unsupported -> context.showToast(com.iquintero.kavern.R.string.general_not_implemented)
@@ -245,85 +223,24 @@ fun SeriesDetailScreenV2(
                                             context.showToast(com.iquintero.kavern.R.string.download_queued)
                                         }
                                 }
-                            },
-                        )
-
-                        DropdownMenuItem(
-                            text = { Text(stringResource(com.iquintero.kavern.R.string.series_clear_downloads)) },
-                            onClick = {
-                                showMenu = false
-                                val sid = uiState.detail?.series?.id ?: seriesId
-                                scope.launch {
-                                    downloads.forgetSeries(sid)
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(com.iquintero.kavern.R.string.settings_downloads_clear_downloaded_toast),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                }
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(com.iquintero.kavern.R.string.series_detail_download_tree)) },
-                            onClick = {
-                                showMenu = false
-                                showDownloadTreeDialog = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(com.iquintero.kavern.R.string.general_mark_read)) },
-                            onClick = {
-                                showMenu = false
-                                if (offlineMode) {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    return@DropdownMenuItem
-                                }
-                                if (!config.isConfigured) {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(com.iquintero.kavern.R.string.general_no_server_logged_in),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    return@DropdownMenuItem
-                                }
-                                viewModel.markSeriesRead(true)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(com.iquintero.kavern.R.string.general_mark_unread)) },
-                            onClick = {
-                                showMenu = false
-                                if (offlineMode) {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(com.iquintero.kavern.R.string.general_offline_mode),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    return@DropdownMenuItem
-                                }
-                                if (!config.isConfigured) {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(com.iquintero.kavern.R.string.general_no_server_logged_in),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    return@DropdownMenuItem
-                                }
-                                viewModel.markSeriesRead(false)
-                            },
-                        )
-                    }
-                }
-            }
+                            }
+                        },
+                        onClearDownloads = {
+                            scope.launch {
+                                downloads.forgetSeries(uiState.detail?.series?.id ?: seriesId)
+                                context.showToast(com.iquintero.kavern.R.string.settings_downloads_clear_downloaded_toast)
+                            }
+                        },
+                        onShowFiles = { showDownloadTreeDialog = true },
+                        onMarkRead = { read ->
+                            when {
+                                offlineMode -> context.showToast(com.iquintero.kavern.R.string.general_offline_mode)
+                                !config.isConfigured -> context.showToast(com.iquintero.kavern.R.string.general_no_server_logged_in)
+                                else -> viewModel.markSeriesRead(read)
+                            }
+                        },
+                    ),
+            )
             when {
                 uiState.isLoading && !hasDetail -> {
                     Box(
