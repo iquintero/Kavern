@@ -251,28 +251,9 @@ fun KavernApp(
     val einkMode by appPreferences.einkModeFlow.collectAsState(initial = false)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val notifPromptShown by appPreferences.notificationsPromptShownFlow.collectAsState(initial = false)
-    val notificationsEnabled =
-        NotificationManagerCompat.from(context).areNotificationsEnabled()
-    val showNotifDialog = remember { mutableStateOf(false) }
     val lastImportantInfoVersion by appPreferences.importantInfoVersionFlow.collectAsState(initial = -1)
     val showImportantInfoDialog = remember { mutableStateOf(false) }
     val appLanguage by appPreferences.appLanguageFlow.collectAsState(initial = initialLanguage)
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            // Regardless of result, don't ask again.
-            scope.launch { appPreferences.setNotificationsPromptShown(true) }
-            showNotifDialog.value = false
-        }
-
-    LaunchedEffect(notifPromptShown, notificationsEnabled) {
-        if (!notifPromptShown && !notificationsEnabled) {
-            showNotifDialog.value = true
-        } else if (!notifPromptShown && notificationsEnabled) {
-            appPreferences.setNotificationsPromptShown(true)
-        }
-    }
-
     LaunchedEffect(lastImportantInfoVersion) {
         if (FORCE_SHOW_IMPORTANT_INFO) {
             showImportantInfoDialog.value = true
@@ -325,41 +306,6 @@ fun KavernApp(
     }
 
     KavernTheme(darkTheme = darkTheme, dynamicColor = dynamicColor, einkMode = einkMode) {
-        if (showNotifDialog.value && !notifPromptShown && !notificationsEnabled) {
-            AlertDialog(
-                onDismissRequest = {
-                    showNotifDialog.value = false
-                    scope.launch { appPreferences.setNotificationsPromptShown(true) }
-                },
-                title = { Text(text = context.getString(R.string.notifications_prompt_title)) },
-                text = { Text(context.getString(R.string.notifications_prompt_body)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showNotifDialog.value = false
-                            scope.launch { appPreferences.setNotificationsPromptShown(true) }
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                val intent =
-                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                    }
-                                context.startActivity(intent)
-                            }
-                        },
-                    ) { Text(context.getString(R.string.notifications_prompt_accept)) }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            showNotifDialog.value = false
-                            scope.launch { appPreferences.setNotificationsPromptShown(true) }
-                        },
-                    ) { Text(context.getString(R.string.notifications_prompt_dismiss)) }
-                },
-            )
-        }
         if (showImportantInfoDialog.value) {
             val pkg = context.packageManager.getPackageInfo(context.packageName, 0)
             AlertDialog(

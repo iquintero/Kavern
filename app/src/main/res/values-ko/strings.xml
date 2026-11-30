@@ -238,10 +238,6 @@
     <string name="stats_activity_last_30d">활동 (최근 30일)</string>
 
     <!-- Update -->
-    <string name="notifications_prompt_title">알림 활성화</string>
-    <string name="notifications_prompt_body">업데이트 및 다운로드 알림을 받으려면 알림을 허용해 주십시오.</string>
-    <string name="notifications_prompt_accept">활성화</string>
-    <string name="notifications_prompt_dismiss">나중에</string>
     <string name="general_unknown_error">알려지지 않은 오류</string>
     <string name="settings_kavita_saved_toast">설정이 저장되었습니다. 앱을 다시 시작해 주십시오.</string>
     <string name="settings_kavita_save_failed">저장 실패: %1$s</string>

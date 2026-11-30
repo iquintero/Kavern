@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Removed
+
+- **The notifications prompt is gone**, along with the notifications permission. Kavern no longer asks to show notifications; downloads still run in the background.
+
 ### Added
 
 - **Download a whole Grimmory series at once.** A series screen has a "Download all" button that queues every book not yet on the device, shows how far it is, and becomes "Downloaded · Remove all". Books Kavern cannot read (such as AZW3) are left out and counted below the button. Kavita already had "Download all" in the series menu.

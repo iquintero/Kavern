@@ -238,10 +238,6 @@
     <string name="stats_activity_last_30d">活动（过去30天）</string>
 
     <!-- Update -->
-    <string name="notifications_prompt_title">启用通知</string>
-    <string name="notifications_prompt_body">Please allow notifications so we can alert you about updates and downloads.</string>
-    <string name="notifications_prompt_accept">启用</string>
-    <string name="notifications_prompt_dismiss">先别</string>
     <string name="general_unknown_error">未知错误</string>
     <string name="settings_kavita_saved_toast">配置已保存。请重启应用。</string>
     <string name="settings_kavita_save_failed">保存失败：%1$s</string>
