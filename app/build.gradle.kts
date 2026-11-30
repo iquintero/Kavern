@@ -64,6 +64,12 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
+    androidResources {
+        // The app is in these languages; the libraries it uses come in dozens more, which would only be a few words each
+        // of a screen otherwise in English.
+        localeFilters += listOf("en", "ko", "zh")
+    }
+
     packaging {
         // Compressed in the APK, and unpacked when the app is installed: about half the download for the same app. The
         // default for this minSdk is to keep the code uncompressed so it can be used straight from the APK.
