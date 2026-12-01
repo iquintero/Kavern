@@ -42,7 +42,7 @@ Kavern is a Kotlin/Jetpack Compose Android app to browse and read from your own 
 Kavern is a fork of [Inkita](https://github.com/dom-53/Inkita) by [dom-53](https://github.com/dom-53). This project would not exist without their work. Thank you!
 
 **Tech:** Kotlin, Jetpack Compose (Material 3), Retrofit/OkHttp, WorkManager, Room/DataStore.
-**Formats:** EPUB (primary), comics/images and PDF with Kavita; EPUB with Grimmory (PDF, AZW3 and comics are not supported there yet).
+**Formats:** EPUB (primary), PDF and comics (CBZ, CBR, CB7, image folders) with both Kavita and Grimmory. AZW3 and other Kindle formats cannot be opened.
 **Status:** Early release (v0.2); APIs and UI may change.
 
 ---
@@ -56,8 +56,8 @@ Both servers use the same reader and the same app settings. What differs is what
 | **Sign in** | API key (and an images key if you use one) | Username and password, or single sign-on (OIDC) |
 | **Library shape** | Libraries, series, volumes and chapters | Books, grouped into series |
 | **EPUB** | Yes | Yes |
-| **PDF** | Yes | Not yet |
-| **Comics (CBZ, CBR, image folders)** | Yes | Not yet |
+| **PDF** | Yes | Yes |
+| **Comics (CBZ, CBR, CB7, image folders)** | Yes | Yes |
 | **AZW3 and other formats** | - | Listed, but cannot be opened |
 | **Home** (continue reading, in progress, recently added) | Yes, plus want to read | Yes |
 | **Library search, filters and sorting** | Yes | Yes, and it switches between Books and Series |
@@ -67,7 +67,7 @@ Both servers use the same reader and the same app settings. What differs is what
 | **Reading progress shown as** | Pages and chapters | A percentage of the book |
 | **Progress sync, also after reading offline** | Yes | Yes, and it checks the server's copy first |
 | **History** | Summary, rows by day, words read when the server counts them | Activity grid or calendar, rows by day, real session times |
-| **Downloads** | Per book, with pause, cancel and retry | One book at a time |
+| **Downloads** | Per book, with pause, cancel and retry | One book at a time, EPUB, PDF and comics |
 | **Download a whole series** | Yes | Yes |
 | **Read offline** | Yes | Yes, and the last book list is kept |
 | **Tested with** | nightly 0.9.1.20 | 3.5.1 |
