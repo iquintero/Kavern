@@ -47,28 +47,58 @@ Kavern is a fork of [Inkita](https://github.com/dom-53/Inkita) by [dom-53](https
 
 ---
 
+## Kavita and Grimmory
+
+Both servers use the same reader and the same app settings. What differs is what each server offers and the screens Kavern has for it.
+
+| | Kavita | Grimmory |
+|---|---|---|
+| **Sign in** | API key (and an images key if you use one) | Username and password, or single sign-on (OIDC) |
+| **Library shape** | Libraries, series, volumes and chapters | Books, grouped into series |
+| **EPUB** | Yes | Yes |
+| **PDF** | Yes | Not yet |
+| **Comics (CBZ, CBR, image folders)** | Yes | Not yet |
+| **AZW3 and other formats** | - | Listed, but cannot be opened |
+| **Home** (continue reading, in progress, recently added) | Yes, plus want to read | Yes |
+| **Library search, filters and sorting** | Yes | Yes, and it switches between Books and Series |
+| **Collections, reading lists and people** | Yes | No |
+| **Series page** | Covers, metadata, tags, related items, specials | Its books in order, with a button to continue |
+| **Book page** | Through the series and chapter pages | Cover, description, progress, mark read or unread |
+| **Reading progress shown as** | Pages and chapters | A percentage of the book |
+| **Progress sync, also after reading offline** | Yes | Yes, and it checks the server's copy first |
+| **History** | Summary, rows by day, words read when the server counts them | Activity grid or calendar, rows by day, real session times |
+| **Downloads** | Per book, with pause, cancel and retry | One book at a time |
+| **Download a whole series** | Yes | Yes |
+| **Read offline** | Yes | Yes, and the last book list is kept |
+| **Tested with** | nightly 0.9.1.20 | 3.5.1 |
+
+---
+
 ## Features
 
-**With Grimmory**
-
-- Home with Continue reading, the books in progress and recently added. A Library that switches between Books and Series, with search, status and library filters, and sorting. A page for each book and for each series.
-- Progress shown as a percentage, not pages or chapters, and reading sessions kept with their real times, so reading done offline lands on the day it happened. A History page lists them by day.
-- Books download one at a time and open offline. With no connection, the last book list the server sent is shown.
-- Sign in with your username and password. The password is not stored: the app keeps only tokens, in encrypted storage, and asks you to sign in again if the server stops accepting them (about 30 days away, or a changed password).
-
-**With Kavita**
+**With either server**
 
 - **E-reader mode** (Settings → Appearance), switched on automatically on e-ink devices such as Boox readers: black and white with outlines instead of gray fills, no animations, a still loading mark, and page-by-page scrolling of long lists with on-screen buttons or the hardware page keys.
 - Page-by-page EPUB reading like an e-reader (the default), or scrolling. Book styles, fonts and images are applied, while your own font, size, line height and alignment win over the book's.
 - Hardware page buttons turn pages in the reader; optional volume keys, with a setting to reverse them.
 - Word lookup (Define) for selected text, a table of contents, and "keep screen on".
+- Downloaded books open offline, and reading progress syncs to your server afterwards.
+- Network-aware: connectivity monitor, offline mode, and cached lists you can browse without a connection.
+- Light, dark and system themes, with a softer light theme that is easier on the eyes.
+
+**With Grimmory**
+
+- Home with Continue reading, the books in progress and recently added. A Library that switches between Books and Series, with search, status and library filters, and sorting. A page for each book and for each series.
+- Progress shown as a percentage, and reading sessions kept with their real times, so reading done offline lands on the day it happened. A History page lists them by day.
+- Sign in with your username and password, or with single sign-on. The password is not stored: the app keeps only tokens, in encrypted storage, and asks you to sign in again if the server stops accepting them (about 30 days away, or a changed password).
+
+**With Kavita**
+
 - Home with a Continue reading card, series in progress, want to read and recently added, with reading progress on every cover.
 - Library with live search, filters, collections, reading lists and people. Comics (CBZ, CBR, image folders) and PDF are listed too.
 - Series pages with covers, metadata, tags, related items and specials.
-- Downloads: one row per book with its cover and size, pause, cancel and retry, and per-chapter removal. Downloaded books open offline.
-- Reading progress syncs to your server, also after reading offline.
-- Network-aware: connectivity monitor, offline mode, and cached lists you can browse without a connection.
-- Light, dark and system themes, with a softer light theme that is easier on the eyes.
+- Downloads: one row per book with its cover and size, pause, cancel and retry, and per-chapter removal.
+- A History page with a summary and one row per book for each day.
 
 ---
 
