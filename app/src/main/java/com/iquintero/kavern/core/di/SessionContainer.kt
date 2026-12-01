@@ -17,6 +17,8 @@ import com.iquintero.kavern.data.download.DownloadStrategyV2
 import com.iquintero.kavern.data.download.strategies.ChapterImageArchiveDownloadStrategyV2
 import com.iquintero.kavern.data.download.strategies.DownloadApiStrategyV2
 import com.iquintero.kavern.data.download.strategies.EpubDownloadStrategyV2
+import com.iquintero.kavern.data.download.strategies.GrimmoryComicDownloadStrategy
+import com.iquintero.kavern.data.download.strategies.GrimmoryPdfDownloadStrategy
 import com.iquintero.kavern.data.download.strategies.PdfDownloadStrategyV2
 import com.iquintero.kavern.data.grimmory.GrimmoryBooks
 import com.iquintero.kavern.data.grimmory.GrimmoryDownloads
@@ -143,6 +145,8 @@ class SessionContainer internal constructor(
         listOf(
             EpubDownloadStrategyV2(context, dao, preferences, kavitaApis, connectivity, app.grimmory),
             PdfDownloadStrategyV2(context, dao, preferences, kavitaApis, connectivity),
+            GrimmoryPdfDownloadStrategy(context, dao, preferences, connectivity, app.grimmory),
+            GrimmoryComicDownloadStrategy(context, dao, preferences, connectivity, app.grimmory),
             DownloadApiStrategyV2(context, dao, preferences, connectivity),
             ChapterImageArchiveDownloadStrategyV2(context, dao, preferences, kavitaApis, connectivity, ChapterImageArchiveDownloadStrategyV2.FORMAT_IMAGE),
             ChapterImageArchiveDownloadStrategyV2(context, dao, preferences, kavitaApis, connectivity, ChapterImageArchiveDownloadStrategyV2.FORMAT_ARCHIVE),

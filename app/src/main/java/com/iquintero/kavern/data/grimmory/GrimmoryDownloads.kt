@@ -6,6 +6,8 @@ import com.iquintero.kavern.data.download.DownloadManagerV2
 import com.iquintero.kavern.data.download.DownloadRequestV2
 import com.iquintero.kavern.data.download.DownloadStorageManager
 import com.iquintero.kavern.data.download.strategies.EpubDownloadStrategyV2
+import com.iquintero.kavern.data.download.strategies.GrimmoryComicDownloadStrategy
+import com.iquintero.kavern.data.download.strategies.GrimmoryPdfDownloadStrategy
 import com.iquintero.kavern.data.local.db.KavernDatabase
 import com.iquintero.kavern.data.local.db.entity.DownloadJobV2Entity
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
@@ -66,23 +68,32 @@ internal class GrimmoryDownloads(
     /** The download state of each book that has one, by book id. */
     val states: Flow<Map<Int, DownloadState>> = entries.map { list -> list.associate { it.bookId to it.state } }
 
-    /** How many parts of [bookId] are on the device, counted as far as the last one, or null when none is. */
-    suspend fun downloadedParts(bookId: Int): Int? =
-        dao
-            .getItemsForChapter(bookId)
-            .filter { it.status == DownloadedItemV2Entity.STATUS_COMPLETED && it.page != null }
-            .maxOfOrNull { it.page!! }
-            ?.plus(1)
+    /**
+     * How many parts of [book] are on the device, counted as far as the last one, or null when none is. A PDF is kept as one file, so
+     * it has no parts to count: the pages the library knows it to have stand in.
+     */
+    suspend fun downloadedParts(book: GrimmoryBook): Int? {
+        val items = dao.getItemsForChapter(book.id).filter { it.status == DownloadedItemV2Entity.STATUS_COMPLETED }
+        val pages = items.mapNotNull { it.page }.maxOrNull()?.plus(1)
+        val kept = book.format == GrimmoryBook.FORMAT_PDF && items.any { it.type == DownloadedItemV2Entity.TYPE_FILE }
+        return pages ?: if (kept) book.pageCount ?: 1 else null
+    }
 
-    /** Queues [bookId] for download; [pages] is the number of parts the book is fetched in. */
+    /** Queues [book] for download; [pages] is the number of parts it is fetched in (a PDF is one file, whatever its pages). */
     suspend fun download(
-        bookId: Int,
+        book: GrimmoryBook,
         pages: Int,
     ) {
+        val bookId = book.id
         manager.enqueue(
             DownloadRequestV2(
                 type = DownloadJobType.Chapter,
-                format = EpubDownloadStrategyV2.FORMAT_EPUB,
+                format =
+                    when (book.format) {
+                        GrimmoryBook.FORMAT_PDF -> GrimmoryPdfDownloadStrategy.FORMAT_GRIMMORY_PDF
+                        GrimmoryBook.FORMAT_ARCHIVE -> GrimmoryComicDownloadStrategy.FORMAT_GRIMMORY_COMIC
+                        else -> EpubDownloadStrategyV2.FORMAT_EPUB
+                    },
                 seriesId = bookId,
                 volumeId = bookId,
                 chapterId = bookId,
@@ -105,7 +116,7 @@ internal class GrimmoryDownloads(
         wanted.forEach { book ->
             val parts = runCatchingCancellable { partsOf(book) }.getOrNull()
             if (parts != null) {
-                download(book.id, parts)
+                download(book, parts)
                 queued++
             }
         }

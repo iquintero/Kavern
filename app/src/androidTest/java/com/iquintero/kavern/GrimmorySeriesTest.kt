@@ -58,15 +58,15 @@ class GrimmorySeriesTest {
             // Both books that can be read are on the device, every part of them, and the one that cannot be read is said so.
             assertEquals(2, grimmory.fileRequests(1).size)
             assertTrue("the file with a space and a quote in its name was found", grimmory.fileRequests(2).any { it.endsWith("Betrayer's%20Bane_split_000.htm") })
-            assertEquals(2, runBlocking { downloads.downloadedParts(1) })
-            assertEquals(2, runBlocking { downloads.downloadedParts(2) })
-            assertEquals(null, runBlocking { downloads.downloadedParts(3) })
+            assertEquals(2, runBlocking { downloads.downloadedParts(books.book(1)!!) })
+            assertEquals(2, runBlocking { downloads.downloadedParts(books.book(2)!!) })
+            assertEquals(null, runBlocking { downloads.downloadedParts(books.book(3)!!) })
             waitForText(context.resources.getQuantityString(R.plurals.grimmory_series_skipped, 1, 1))
 
             compose.onNodeWithText(label(R.string.grimmory_series_remove_downloads)).performClick()
             compose.onNodeWithText(label(R.string.grimmory_series_remove_confirm)).performClick()
             waitForText(label(R.string.grimmory_series_download_all))
-            assertEquals(null, runBlocking { downloads.downloadedParts(1) })
-            assertEquals(null, runBlocking { downloads.downloadedParts(2) })
+            assertEquals(null, runBlocking { downloads.downloadedParts(books.book(1)!!) })
+            assertEquals(null, runBlocking { downloads.downloadedParts(books.book(2)!!) })
         }
 }

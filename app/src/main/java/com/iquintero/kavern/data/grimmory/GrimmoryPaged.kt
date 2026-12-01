@@ -36,6 +36,12 @@ internal class GrimmoryPaged(
         page: Int,
     ): String = client.url("api/v1/media/book/$bookId/cbx/pages/${page + 1}").toString()
 
+    /** One page of a comic, unread, for it to be kept. */
+    fun page(
+        bookId: Int,
+        page: Int,
+    ): Response = client.open("api/v1/media/book/$bookId/cbx/pages/${page + 1}")
+
     /** The book's own file, unread, for a PDF to be kept or opened. */
     fun file(bookId: Int): Response = client.open("api/v1/books/$bookId/content")
 }

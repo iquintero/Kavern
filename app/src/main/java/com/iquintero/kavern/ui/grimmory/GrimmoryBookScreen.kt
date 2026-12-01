@@ -106,7 +106,7 @@ internal class GrimmoryBookViewModel(
             launch { runCatching { books.details(bookId) }.onSuccess { d -> _state.update { it.copy(details = d) } } }
             launch {
                 // A downloaded copy can be read at once; the server, when it answers, has the full count.
-                downloads.downloadedParts(bookId)?.let { local -> _state.update { it.copy(parts = it.parts ?: local) } }
+                downloads.downloadedParts(book)?.let { local -> _state.update { it.copy(parts = it.parts ?: local) } }
                 runCatching { books.parts(book) }.getOrNull()?.let { full -> _state.update { it.copy(parts = full) } }
             }
         }
@@ -120,8 +120,9 @@ internal class GrimmoryBookViewModel(
     }
 
     fun download() {
+        val book = _state.value.book ?: return
         val parts = _state.value.parts ?: return
-        viewModelScope.launch { downloads.download(bookId, parts) }
+        viewModelScope.launch { downloads.download(book, parts) }
     }
 
     fun removeDownload() {
@@ -248,7 +249,7 @@ internal fun GrimmoryBookScreen(
             }
             OutlinedButton(
                 onClick = { if (downloadState == DownloadState.Complete) confirmRemove = true else viewModel.download() },
-                enabled = readable && !book.isPaged && downloadState != DownloadState.Partial,
+                enabled = readable && downloadState != DownloadState.Partial,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(if (downloadState == DownloadState.Complete) Icons.Filled.DownloadDone else Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))

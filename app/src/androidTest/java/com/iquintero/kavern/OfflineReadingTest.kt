@@ -1,6 +1,7 @@
 package com.iquintero.kavern
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.domain.model.ReaderProgress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -27,8 +28,9 @@ class OfflineReadingTest {
             val preferred = session.preferences.preferOfflinePagesFlow.first()
             session.preferences.setPreferOfflinePages(preferOfflinePages)
             val downloads = session.grimmoryDownloads()
-            downloads.download(1, pages = 2)
-            withTimeout(30_000) { while (downloads.downloadedParts(1) != 2) delay(50) }
+            val book = session.grimmoryBooks(session.server as GrimmoryConfig).book(1)!!
+            downloads.download(book, pages = 2)
+            withTimeout(30_000) { while (downloads.downloadedParts(book) != 2) delay(50) }
 
             // From here the server takes the connection and says nothing, and has not been heard from since the app started.
             grimmory.stall = { true }

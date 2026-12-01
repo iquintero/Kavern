@@ -24,7 +24,7 @@ internal data class SeriesDownload(
             books: List<GrimmoryBook>,
             states: Map<Int, DownloadState>,
         ): SeriesDownload {
-            val readable = books.filter { it.format == GrimmoryBook.FORMAT_EPUB }
+            val readable = books.filter { it.isReadable }
             return SeriesDownload(
                 books = readable.size,
                 downloaded = readable.count { states[it.id] == DownloadState.Complete },
@@ -42,7 +42,7 @@ internal data class SeriesDownload(
             states: Map<Int, DownloadState>,
             failed: Set<Int>,
         ): List<GrimmoryBook> =
-            books.filter { it.format == GrimmoryBook.FORMAT_EPUB }.filter { book ->
+            books.filter { it.isReadable }.filter { book ->
                 when (states[book.id] ?: DownloadState.None) {
                     DownloadState.None -> true
                     DownloadState.Partial -> book.id in failed

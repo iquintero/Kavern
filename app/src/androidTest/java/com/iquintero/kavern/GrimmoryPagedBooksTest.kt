@@ -12,7 +12,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.iquintero.kavern.core.storage.GrimmoryConfig
 import com.iquintero.kavern.domain.model.ReaderProgress
 import com.iquintero.kavern.ui.grimmory.GrimmoryBookScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -125,5 +128,60 @@ class GrimmoryPagedBooksTest {
             showBook(3, session)
             waitForText(unsupportedNotice())
             compose.onNodeWithText(label(R.string.series_detail_start_reading)).assertIsNotEnabled()
+        }
+
+    private suspend fun waitUntilKept(
+        session: com.iquintero.kavern.core.di.SessionContainer,
+        book: com.iquintero.kavern.data.grimmory.GrimmoryBook,
+        pages: Int,
+    ) {
+        val downloads = session.grimmoryDownloads()
+        downloads.download(book, pages)
+        withTimeout(30_000) { while (downloads.states.first()[book.id] != com.iquintero.kavern.domain.model.DownloadState.Complete) delay(50) }
+    }
+
+    @Test
+    fun aKeptComicIsReadFromTheDeviceWhileTheServerDoesNotAnswer() =
+        withGrimmory(comic) { grimmory, session ->
+            val book = session.grimmoryBooks(session.server as GrimmoryConfig).book(1)!!
+            waitUntilKept(session, book, pages = 5)
+            assertEquals(5, (1..5).count { grimmory.paths.contains("GET /api/v1/media/book/1/cbx/pages/$it") })
+
+            grimmory.stall = { true }
+            session.app.reachability.reset()
+            val reader = session.readerRepository
+            val page = reader.getImageResult(1, 3)
+            assertTrue("a kept page is read from the device", page.fromOffline)
+            assertTrue(page.url, !page.url.startsWith("http"))
+            assertTrue(reader.isPageDownloaded(1, 4))
+            assertEquals(5, reader.getBookInfo(1)?.pages)
+            assertEquals(5, session.grimmoryDownloads().downloadedParts(book))
+
+            session.grimmoryDownloads().remove(1)
+            assertNull(session.grimmoryDownloads().downloadedParts(book))
+        }
+
+    @Test
+    fun aKeptPdfIsReadFromTheDeviceWhileTheServerDoesNotAnswer() =
+        withGrimmory(pdf) { grimmory, session ->
+            val book = session.grimmoryBooks(session.server as GrimmoryConfig).book(2)!!
+            waitUntilKept(session, book, pages = 4)
+            val fetched = grimmory.paths.count { it == "GET /api/v1/books/2/content" }
+            assertEquals(1, fetched)
+
+            grimmory.stall = { true }
+            session.app.reachability.reset()
+            val reader = session.readerRepository
+            val file = reader.getPdfFile(2)
+            assertNotNull(file)
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                PdfRenderer(descriptor).use { assertEquals(4, it.pageCount) }
+            }
+            assertEquals("the kept file is read, not fetched again", fetched, grimmory.paths.count { it == "GET /api/v1/books/2/content" })
+            assertNotNull("the book opens offline", reader.getCachedBookInfo(2))
+            assertEquals(1, session.grimmoryDownloads().downloadedParts(book).let { if (it != null) 1 else 0 })
+
+            session.grimmoryDownloads().remove(2)
+            assertNull(session.grimmoryDownloads().downloadedParts(book))
         }
 }
