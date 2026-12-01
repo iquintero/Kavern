@@ -51,6 +51,15 @@ class KavitaProfileIsolationTest {
         object : okhttp3.mockwebserver.Dispatcher() {
             override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
                 val id = accounts[request.getHeader("x-api-key")]
+                // The app's own sync sends the saved place of whoever is signed in. "Try later" keeps it on the device, where the test looks
+                // for it; any other answer (a 404 is one) is taken as the server not wanting it, and it is dropped.
+                if (request.requestUrl
+                        ?.encodedPath
+                        .orEmpty()
+                        .contains("progress", ignoreCase = true)
+                ) {
+                    return MockResponse().setResponseCode(503)
+                }
                 return if (request.requestUrl?.encodedPath.equals("/api/Account", ignoreCase = true) && id != null) {
                     MockResponse().setHeader("Content-Type", "application/json").setBody("""{"id":$id,"username":"reader","email":null}""")
                 } else {
