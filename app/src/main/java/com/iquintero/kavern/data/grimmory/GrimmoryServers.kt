@@ -26,6 +26,7 @@ internal class GrimmoryServer(
 ) {
     val catalog = GrimmoryCatalog(client, store, connection)
     val epubs = GrimmoryEpubs(client)
+    val paged = GrimmoryPaged(client)
     val reading by lazy { GrimmoryReading(this) }
     val sessions by lazy { GrimmorySessions(client, catalog) }
 }

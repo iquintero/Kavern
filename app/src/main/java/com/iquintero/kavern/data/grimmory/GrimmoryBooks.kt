@@ -91,8 +91,8 @@ internal class GrimmoryBooks(
         server.catalog.forget()
     }
 
-    /** How many parts [book] is downloaded in, or null when the server cannot read it (it is not an EPUB, or is broken). */
-    suspend fun parts(book: GrimmoryBook): Int? = io { server.epubs.pagesOf(book) }
+    /** How many parts [book] is read and downloaded in, or null when the app cannot read it (another format, or the server cannot). */
+    suspend fun parts(book: GrimmoryBook): Int? = io { server.reading.parts(book) }
 
     /** The reading sessions of the books that have been read, newest first. */
     suspend fun sessions(): List<GrimmorySession> = io { server.sessions.history() }

@@ -40,6 +40,12 @@ internal data class GrimmoryBook(
                 else -> FORMAT_UNKNOWN
             }
 
+    /** Read page by page: a PDF or a comic. An EPUB is read part by part. */
+    val isPaged: Boolean get() = format == FORMAT_PDF || format == FORMAT_ARCHIVE
+
+    /** A book the app can open. */
+    val isReadable: Boolean get() = format == FORMAT_EPUB || isPaged
+
     companion object {
         const val FORMAT_ARCHIVE = 1
         const val FORMAT_UNKNOWN = 2

@@ -25,9 +25,15 @@ internal class GrimmoryReading(
     private val client = server.client
     private val catalog = server.catalog
     private val epubs = server.epubs
+    private val paged = server.paged
 
-    /** How many parts the book has, or null for a book the app cannot read. */
-    fun parts(book: GrimmoryBook): Int? = epubs.pagesOf(book)
+    /** How many parts the book has (spine files, or pages for a PDF or a comic), or null for a book the app cannot read. */
+    fun parts(book: GrimmoryBook): Int? =
+        when {
+            book.format == GrimmoryBook.FORMAT_EPUB -> epubs.pagesOf(book)
+            book.isPaged -> paged.pagesOf(book)
+            else -> null
+        }
 
     /** The book's own table of contents, in reading order. */
     fun contents(bookId: Int): List<ReaderTocItem> {
@@ -91,6 +97,7 @@ internal class GrimmoryReading(
     fun place(bookId: Int): GrimmoryPlace? {
         val book = catalog.book(bookId) ?: return null
         val answer = client.getObject("api/v1/app/books/$bookId/progress")
+        if (book.isPaged) return pagedPlace(book, answer)
         val saved = answer.obj("epubProgress")
         val spine = epubs.spineOf(book)
         val byHref =
@@ -108,6 +115,29 @@ internal class GrimmoryReading(
         return GrimmoryPlace(page, scroll, updated?.let(::epochOf) ?: 0L)
     }
 
+    /** Where a PDF or a comic was left: the server keeps the page, counted from 1, and falls back on how far into the book it was. */
+    private fun pagedPlace(
+        book: GrimmoryBook,
+        answer: Json,
+    ): GrimmoryPlace? {
+        val saved = answer.obj(if (book.format == GrimmoryBook.FORMAT_PDF) "pdfProgress" else "cbxProgress")
+        val byPage = saved?.int("page")?.let { (it - 1).coerceAtLeast(0) }
+        val share = saved?.num("percentage") ?: answer.num("readProgress")
+        val byShare =
+            share?.takeIf { it > 0.0 }?.let { share ->
+                paged.pagesOf(book)?.let {
+                    Math
+                        .round(share / WHOLE * it)
+                        .toInt()
+                        .minus(1)
+                        .coerceIn(0, it - 1)
+                }
+            }
+        val page = byPage ?: byShare ?: return null
+        val updated = saved?.str("updatedAt") ?: answer.str("lastReadTime")
+        return GrimmoryPlace(page, null, updated?.let(::epochOf) ?: 0L)
+    }
+
     /** Tells the server where the reader is. */
     fun save(
         bookId: Int,
@@ -115,20 +145,33 @@ internal class GrimmoryReading(
         scrollId: String?,
     ) {
         val book = catalog.book(bookId) ?: throw GrimmoryHttpException(NOT_FOUND)
+        if (book.isPaged) return savePaged(book, page)
         val spine = epubs.spineOf(book)
         val percent = if (spine.isEmpty()) 0f else (page.coerceIn(0, spine.size) * WHOLE / spine.size).toFloat()
-        val fileId =
-            client
-                .getObject("api/v1/app/books/$bookId")
-                .objects("files")
-                .firstOrNull()
-                ?.int("id") ?: bookId
-        val progress = mutableMapOf<String, Any?>("bookFileId" to fileId, "progressPercent" to percent)
+        val progress = mutableMapOf<String, Any?>("bookFileId" to fileIdOf(bookId), "progressPercent" to percent)
         spine.getOrNull(page)?.let { progress["positionHref"] = it }
         scrollId?.takeIf { it.isNotBlank() }?.let { progress["positionData"] = SCROLL_PREFIX + it }
         client.putJson("api/v1/app/books/$bookId/progress", mapOf("fileProgress" to progress))
         catalog.forget()
     }
+
+    private fun savePaged(
+        book: GrimmoryBook,
+        page: Int,
+    ) {
+        val total = paged.pagesOf(book)
+        val percent = if (total == null || total <= 0) book.progress else ((page + 1) * WHOLE / total).coerceAtMost(WHOLE).toFloat()
+        val progress = mapOf("bookFileId" to fileIdOf(book.id), "progressPercent" to percent, "positionData" to (page + 1).toString())
+        client.putJson("api/v1/app/books/${book.id}/progress", mapOf("fileProgress" to progress))
+        catalog.forget()
+    }
+
+    private fun fileIdOf(bookId: Int): Int =
+        client
+            .getObject("api/v1/app/books/$bookId")
+            .objects("files")
+            .firstOrNull()
+            ?.int("id") ?: bookId
 
     /** The id of the book before or after this one in its series, or null when there is none. */
     fun neighbour(

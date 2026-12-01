@@ -83,6 +83,7 @@ internal class GrimmoryInterceptor(
             listOf(
                 Regex("^/api/v1/media/book/\\d+/(cover|thumbnail)$"),
                 Regex("^/api/v1/epub/\\d+/file/.+$"),
+                Regex("^/api/v1/media/book/\\d+/cbx/pages/\\d+$"),
             )
         private val DOT_SEGMENT = Regex("^(\\.|%2e){1,2}$", RegexOption.IGNORE_CASE)
 
