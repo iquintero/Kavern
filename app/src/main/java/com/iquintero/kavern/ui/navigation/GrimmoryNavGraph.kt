@@ -1,6 +1,8 @@
 package com.iquintero.kavern.ui.navigation
 
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -109,6 +111,10 @@ internal fun NavGraphBuilder.grimmoryGraph(
     ) { entry ->
         val bookId = entry.arguments?.getInt("bookId") ?: return@composable
         val part = entry.arguments?.getInt("part") ?: 0
+        val books = remember(config) { session.grimmoryBooks(config) }
+        // The reader that suits the book: the held list says what it is, and an EPUB is the answer when nothing is known.
+        val format by produceState<Int?>(null, bookId) { value = runCatching { books.book(bookId)?.format }.getOrNull() ?: EPUB_FORMAT }
+        val shown = format ?: return@composable
         ReaderScreen(
             chapterId = bookId,
             initialPage = part,
@@ -117,7 +123,7 @@ internal fun NavGraphBuilder.grimmoryGraph(
             seriesId = bookId,
             volumeId = bookId,
             serverUrl = config.serverUrl,
-            formatId = EPUB_FORMAT,
+            formatId = shown,
             onBack = { _, _, _, _ -> navController.popBackStack() },
             onNavigateToChapter = { target, targetPart, _, _ ->
                 navController.navigate("$READER_ROUTE/$target?part=${targetPart ?: 0}") {

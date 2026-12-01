@@ -7,11 +7,13 @@ import com.iquintero.kavern.core.network.ServerConnectivity
 import com.iquintero.kavern.core.storage.AppPreferences
 import com.iquintero.kavern.core.sync.ProgressSyncWorker
 import com.iquintero.kavern.core.util.runCatchingCancellable
+import com.iquintero.kavern.data.download.DownloadPaths
 import com.iquintero.kavern.data.download.DownloadStorageManager
 import com.iquintero.kavern.data.local.db.dao.DownloadV2Dao
 import com.iquintero.kavern.data.local.db.dao.ReaderDao
 import com.iquintero.kavern.data.local.db.entity.DownloadedItemV2Entity
 import com.iquintero.kavern.data.reader.OfflineFirstReading
+import com.iquintero.kavern.data.reader.PageNotDownloadedException
 import com.iquintero.kavern.data.reader.ReaderDownloads
 import com.iquintero.kavern.data.reader.WorkerProgressSyncScheduler
 import com.iquintero.kavern.data.reader.downloadedPage
@@ -31,7 +33,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import okhttp3.ResponseBody
 import java.io.File
+import java.io.IOException
 import kotlin.math.roundToInt
 
 /**
@@ -80,15 +84,23 @@ internal class GrimmoryReaderRepository(
     override suspend fun getImageResult(
         chapterId: Int,
         page: Int,
-    ): ReaderImageResult = throw UnsupportedOperationException("Grimmory books are read as EPUBs")
+    ): ReaderImageResult {
+        val kept = downloadDao.getDownloadedPageForChapter(chapterId, page)?.localPath?.takeIf { storage.exists(it) }
+        if (kept != null) return ReaderImageResult(kept, true)
+        if (!offlineFirst.canUseServer()) throw PageNotDownloadedException()
+        return ReaderImageResult(server.paged.pageUrl(chapterId, page), false)
+    }
 
     override suspend fun isPageDownloaded(
         chapterId: Int,
         page: Int,
     ): Boolean {
-        val item = downloadDao.getDownloadedPageForChapter(chapterId, page) ?: return false
+        val item = downloadDao.getDownloadedPageForChapter(chapterId, page) ?: return keptFile(chapterId) != null
         return item.localPath?.let { storage.exists(it) } == true
     }
+
+    /** The PDF kept on the device for [bookId], if it is there. */
+    private suspend fun keptFile(bookId: Int): DownloadedItemV2Entity? = downloadDao.getDownloadedFileForChapter(bookId)?.takeIf { storage.exists(it.localPath) }
 
     override suspend fun getProgress(chapterId: Int): ReaderProgress? = offlineFirst.progress(chapterId)
 
@@ -113,7 +125,41 @@ internal class GrimmoryReaderRepository(
         chapterId: Int,
     ): ReaderTimeLeft? = null
 
-    override suspend fun getPdfFile(chapterId: Int): File? = null
+    override suspend fun getPdfFile(chapterId: Int): File? {
+        keptFile(chapterId)?.localPath?.let { return storage.fileForReading(it, "pdf-reader", "chapter-$chapterId.pdf") }
+        val temp = DownloadPaths.pdfTempFile(context, appPreferences.profile, chapterId)
+        if (temp.isFile && temp.length() > 0) return temp
+        if (!offlineFirst.canUseServer()) return null
+        return try {
+            withContext(Dispatchers.IO) { fetchPdf(chapterId, temp) }
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    /** Fetches the book's file beside where it will be kept, so that a download that stops half way is not taken for a PDF. */
+    private fun fetchPdf(
+        bookId: Int,
+        target: File,
+    ): File {
+        target.parentFile?.mkdirs()
+        val partial = File(target.parentFile, target.name + ".part")
+        try {
+            server.paged.file(bookId).use { response -> copyBody(response.body, partial) }
+            if (!partial.renameTo(target)) throw IOException("The PDF could not be kept")
+        } finally {
+            partial.delete()
+        }
+        return target
+    }
+
+    private fun copyBody(
+        body: ResponseBody?,
+        to: File,
+    ) {
+        val source = body ?: throw IOException("The server sent no file")
+        source.byteStream().use { input -> to.outputStream().use { output -> input.copyTo(output) } }
+    }
 
     override suspend fun getNextChapter(
         seriesId: Int,
@@ -210,10 +256,17 @@ internal class GrimmoryReaderRepository(
         totalPages: Int?,
     ): ReadingPoint {
         val part = progress.page
+        val paged = server.catalog.heldBook(progress.chapterId)?.isPaged == true
         val share =
-            part?.let {
-                val within = withContext(Dispatchers.Default) { fractionWithin(partHtml(progress.chapterId, it), progress.bookScrollId) }
-                shareOfBook(it, within, server.epubs.known(progress.chapterId)?.sizes, totalPages)
+            if (paged) {
+                // A page is the unit here: being on the last one is being at the end.
+                val total = totalPages ?: server.paged.known(progress.chapterId)
+                if (part != null && total != null && total > 0) ((part + 1.0) / total).coerceIn(0.0, 1.0) else null
+            } else {
+                part?.let {
+                    val within = withContext(Dispatchers.Default) { fractionWithin(partHtml(progress.chapterId, it), progress.bookScrollId) }
+                    shareOfBook(it, within, server.epubs.known(progress.chapterId)?.sizes, totalPages)
+                }
             }
         return ReadingPoint(
             bookId = progress.chapterId,
@@ -239,11 +292,12 @@ internal class GrimmoryReaderRepository(
                 .getItemsForChapter(bookId)
                 .filter { it.status == DownloadedItemV2Entity.STATUS_COMPLETED && it.page != null }
                 .filter { it.localPath?.let { path -> storage.exists(path) } == true }
-        if (parts.isEmpty()) return null
+        // A PDF is kept as one file, so it has no parts to count.
+        if (parts.isEmpty() && keptFile(bookId) == null) return null
         // Without the server the title comes from the list already held, which asking for it would not get.
         val book = server.catalog.heldBook(bookId)
         return ReaderBookInfo(
-            pages = (parts.maxOf { it.page ?: 0 }) + 1,
+            pages = parts.maxOfOrNull { it.page ?: 0 }?.plus(1),
             seriesId = bookId,
             volumeId = bookId,
             libraryId = book?.libraryId,

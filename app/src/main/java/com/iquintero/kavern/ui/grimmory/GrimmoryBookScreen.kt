@@ -191,7 +191,7 @@ internal fun GrimmoryBookScreen(
             }
             return@Column
         }
-        val readable = book.format == GrimmoryBook.FORMAT_EPUB && state.parts != null
+        val readable = book.isReadable && state.parts != null
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -220,7 +220,7 @@ internal fun GrimmoryBookScreen(
 
             ProgressCard(book)
 
-            if (!readable && state.parts == null && book.format != GrimmoryBook.FORMAT_EPUB) {
+            if (!book.isReadable) {
                 Text(
                     text = stringResource(R.string.grimmory_unsupported_format, book.fileType ?: "?"),
                     style = MaterialTheme.typography.bodyMedium,
@@ -229,16 +229,7 @@ internal fun GrimmoryBookScreen(
             }
             Button(
                 onClick = {
-                    val parts = state.parts ?: 0
-                    val part =
-                        if (book.progress <= 0f ||
-                            book.progress >= GrimmoryBook.FINISHED
-                        ) {
-                            0
-                        } else {
-                            Math.round(book.progress * parts / WHOLE).coerceIn(0, (parts - 1).coerceAtLeast(0))
-                        }
-                    onOpenReader(book.id, part)
+                    onOpenReader(book.id, startPart(book, state.parts ?: 0))
                 },
                 enabled = readable,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -257,7 +248,7 @@ internal fun GrimmoryBookScreen(
             }
             OutlinedButton(
                 onClick = { if (downloadState == DownloadState.Complete) confirmRemove = true else viewModel.download() },
-                enabled = readable && downloadState != DownloadState.Partial,
+                enabled = readable && !book.isPaged && downloadState != DownloadState.Partial,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(if (downloadState == DownloadState.Complete) Icons.Filled.DownloadDone else Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -346,3 +337,18 @@ internal fun numberText(number: Float): String = if (number % 1f == 0f) number.t
 
 private val COVER_WIDTH = 140.dp
 private val SERIES_COVER_WIDTH = 112.dp
+
+/**
+ * The part to open a book at: where the reader was left, or the start for a book not begun or already finished. A share of an
+ * EPUB falls in the part it reaches; for a PDF or a comic the saved share was that of the page the reader was on, counted from 1.
+ */
+internal fun startPart(
+    book: GrimmoryBook,
+    parts: Int,
+): Int {
+    if (book.progress <= 0f || book.progress >= GrimmoryBook.FINISHED) return 0
+    val reached = Math.round(book.progress * parts / PERCENT).toInt()
+    return (if (book.isPaged) reached - 1 else reached).coerceIn(0, (parts - 1).coerceAtLeast(0))
+}
+
+private const val PERCENT = 100f

@@ -37,6 +37,7 @@ internal class GrimmoryReading(
 
     /** The book's own table of contents, in reading order. */
     fun contents(bookId: Int): List<ReaderTocItem> {
+        if (catalog.book(bookId)?.isPaged == true) return emptyList()
         val epub = epubs.of(bookId)
 
         fun flatten(
