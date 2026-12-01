@@ -1,18 +1,9 @@
-## Unreleased
+## v0.2.5
 
 ### Added
 
 - **Grimmory Kindle books (AZW3) can be read.** The server cannot read this format page by page, so the app fetches the file once, takes it apart on the phone and reads it like an EPUB: the book's own fonts, styles and images, its contents, your place (kept on the server like any other book), and downloads for reading without the server, one at a time or as part of "Download all". A book is fetched when you first open or download it, with a "Preparing the book" message while it is. Books protected by DRM and older MOBI files are refused with a message.
-
-### Fixed
-
-- **A downloaded Grimmory book now keeps its images, style sheets and fonts**, so it looks offline as it does online. Before, a book read with no connection had no images and plainer text. Removing the download removes these too.
-
-## v0.2.4
-
-### Added
-
-- **Grimmory PDFs and comics can be read.** PDF, CBZ, CBR and CB7 books open in the same readers as Kavita's, at the page where you left off, and the page you reach is kept on the server as you read. They can be downloaded and read without the server, one at a time or as part of "Download all" for a series. Formats the app cannot open, such as AZW3, are still listed and left out.
+- **Grimmory PDFs and comics can be read.** PDF, CBZ, CBR and CB7 books open in the same readers as Kavita's, at the page where you left off, and the page you reach is kept on the server as you read. They can be downloaded and read without the server, one at a time or as part of "Download all" for a series.
 - A table in the README compares what Kavern does with Kavita and with Grimmory.
 
 ### Changed
@@ -21,12 +12,13 @@
 
 ### Fixed
 
+- **A downloaded Grimmory book now keeps its images, style sheets and fonts**, so it looks offline as it does online. Before, a book read with no connection had no images and plainer text. Removing the download removes these too.
 - **A quick page turn in a PDF no longer fails with "Current page not closed"**: one page is drawn at a time.
 
 ### Under the hood
 
 - The series screen is split into smaller files, Kavita's chapter downloads are planned in one tested place, and the database layout is exported and its upgrades tested.
-- `scripts/verify.sh` runs every check, including the tests on a device or emulator, and the device tests that had stopped compiling after the refactor build and pass again. New ones cover Grimmory series downloads, reading while the server is silent, app start and the new formats.
+- `scripts/verify.sh` runs every check, including the tests on a device or emulator, and the device tests that had stopped compiling after the refactor build and pass again. New ones cover Grimmory series downloads, reading while the server is silent, app start, PDFs, comics and Kindle books.
 
 ## v0.2.3
 
