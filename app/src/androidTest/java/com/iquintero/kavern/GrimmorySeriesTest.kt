@@ -42,7 +42,7 @@ class GrimmorySeriesTest {
         withGrimmory(
             FakeBook(1, "First", "Saga", 1),
             FakeBook(2, "Betrayer's Bane", "Saga", 2, parts = listOf("Betrayer%27s%20Bane_split_000.htm", "part2.xhtml")),
-            FakeBook(3, "Scanned", "Saga", 3, fileType = "AZW3"),
+            FakeBook(3, "Scanned", "Saga", 3, fileType = "FB2"),
         ) { grimmory, session ->
             val books = session.grimmoryBooks(session.server as GrimmoryConfig)
             val downloads = session.grimmoryDownloads()

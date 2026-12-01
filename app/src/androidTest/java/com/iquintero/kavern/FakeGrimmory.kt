@@ -74,7 +74,8 @@ internal class FakeGrimmory(
             Regex("^/api/v1/pdf/(\\d+)/info$").matches(path) ->
                 pagedBook(path, "PDF")?.let { json("""{"pageCount":${it.pages},"outline":[]}""") }
                     ?: MockResponse().setResponseCode(500)
-            Regex("^/api/v1/books/(\\d+)/content$").matches(path) -> pagedBook(path, "PDF")?.let { pdf(it.pages) } ?: MockResponse().setResponseCode(404)
+            Regex("^/api/v1/books/(\\d+)/content$").matches(path) ->
+                pagedBook(path, "PDF")?.let { pdf(it.pages) } ?: pagedBook(path, "AZW3")?.let { kindleFile() } ?: MockResponse().setResponseCode(404)
             epub != null -> epubAnswer(books.firstOrNull { it.id == epub.groupValues[1].toInt() }, epub.groupValues[2], epub.groupValues[3])
             path.endsWith("/progress") || path.startsWith("/api/v1/reading-sessions") -> json("{}")
             else -> MockResponse().setResponseCode(404)
@@ -109,6 +110,14 @@ internal class FakeGrimmory(
             }
             out.toByteArray()
         }
+
+    private fun kindleFile(): MockResponse {
+        val buffer =
+            com.iquintero.kavern.data.kindle.KindleFixture
+                .book()
+        val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
+        return MockResponse().setHeader("Content-Type", "application/octet-stream").setBody(okio.Buffer().write(bytes))
+    }
 
     private fun pdf(pages: Int): MockResponse {
         val document = android.graphics.pdf.PdfDocument()

@@ -58,7 +58,7 @@ class GrimmoryPagedTest {
         assertTrue(server.book(2).isPaged)
         assertFalse(server.book(3).isPaged)
         assertTrue(server.book(3).isReadable)
-        assertFalse(GrimmoryBook.from(mapOf("id" to 4, "primaryFileType" to "AZW3"))!!.isReadable)
+        assertFalse(GrimmoryBook.from(mapOf("id" to 4, "primaryFileType" to "FB2"))!!.isReadable)
     }
 
     @Test
@@ -68,7 +68,7 @@ class GrimmoryPagedTest {
         assertEquals(6, server.reading.parts(server.book(2)))
         server.reading.parts(server.book(1))
         assertEquals("the count is asked once", 1, fake.requests.count { it.url.encodedPath == "/api/v1/cbx/1/pages" })
-        assertNull("an AZW3 is not read", server.reading.parts(GrimmoryBook.from(mapOf("id" to 4, "primaryFileType" to "AZW3"))!!))
+        assertNull("a format the app cannot read has no parts", server.reading.parts(GrimmoryBook.from(mapOf("id" to 4, "primaryFileType" to "FB2"))!!))
     }
 
     @Test

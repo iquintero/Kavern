@@ -22,10 +22,12 @@ internal class GrimmoryServer(
     val client: GrimmoryClient,
     val account: GrimmoryAccount,
     store: java.io.File? = null,
+    kindleFolder: java.io.File? = null,
     connection: () -> ServerConnection = { ServerConnection.Unknown },
 ) {
     val catalog = GrimmoryCatalog(client, store, connection)
-    val epubs = GrimmoryEpubs(client)
+    val kindle = GrimmoryKindle(client, kindleFolder)
+    val epubs = GrimmoryEpubs(client, kindle) { id -> catalog.heldBook(id)?.isKindle == true }
     val paged = GrimmoryPaged(client)
     val reading by lazy { GrimmoryReading(this) }
     val sessions by lazy { GrimmorySessions(client, catalog) }
@@ -40,6 +42,8 @@ internal class GrimmoryServers(
     private val connectivity: ServerConnectivity,
     /** A folder the app can keep what it has learned of the servers in. */
     private val storage: java.io.File? = null,
+    /** A folder for what can be fetched again when it is lost, such as the Kindle books that were opened. */
+    private val cache: java.io.File? = null,
     /**
      * Where the tokens of an account are kept. The tokens change every time they are renewed, so they are not part of the saved
      * configuration: it holds only who is signed in, and the servers here are found by that.
@@ -101,7 +105,7 @@ internal class GrimmoryServers(
                     onSignInRequired = { required -> signInNeeded.value = if (required) account.username else signInNeeded.value.takeUnless { it == account.username } },
                 )
             val name = "books-" + Integer.toHexString((config.serverUrl + "|" + account.username).hashCode()) + ".json"
-            GrimmoryServer(client, account, storage?.resolve(name)) { connectivity.current() }
+            GrimmoryServer(client, account, storage?.resolve(name), cache?.resolve("kindle-" + name.removePrefix("books-").removeSuffix(".json"))) { connectivity.current() }
         }
     }
 

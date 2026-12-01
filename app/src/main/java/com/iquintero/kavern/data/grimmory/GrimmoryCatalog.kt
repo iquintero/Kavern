@@ -36,6 +36,7 @@ internal data class GrimmoryBook(
             when (fileType?.uppercase()) {
                 "EPUB" -> FORMAT_EPUB
                 "PDF" -> FORMAT_PDF
+                "AZW3" -> FORMAT_KINDLE
                 "CBX", "CBZ", "CBR", "CB7" -> FORMAT_ARCHIVE
                 else -> FORMAT_UNKNOWN
             }
@@ -43,14 +44,21 @@ internal data class GrimmoryBook(
     /** Read page by page: a PDF or a comic. An EPUB is read part by part. */
     val isPaged: Boolean get() = format == FORMAT_PDF || format == FORMAT_ARCHIVE
 
+    /** A Kindle book (AZW3), which the app takes apart itself and reads like an EPUB. */
+    val isKindle: Boolean get() = format == FORMAT_KINDLE
+
+    /** Read part by part: an EPUB, or a Kindle book made into one. */
+    val isParted: Boolean get() = format == FORMAT_EPUB || isKindle
+
     /** A book the app can open. */
-    val isReadable: Boolean get() = format == FORMAT_EPUB || isPaged
+    val isReadable: Boolean get() = isParted || isPaged
 
     companion object {
         const val FORMAT_ARCHIVE = 1
         const val FORMAT_UNKNOWN = 2
         const val FORMAT_EPUB = 3
         const val FORMAT_PDF = 4
+        const val FORMAT_KINDLE = 5
 
         /** From this progress on a book counts as read. */
         const val FINISHED = 99f

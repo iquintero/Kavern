@@ -57,6 +57,7 @@ import com.iquintero.kavern.data.grimmory.GrimmoryBookDetails
 import com.iquintero.kavern.data.grimmory.GrimmoryBooks
 import com.iquintero.kavern.data.grimmory.GrimmoryDownloads
 import com.iquintero.kavern.domain.model.DownloadState
+import com.iquintero.kavern.ui.common.LoadingIndicator
 import com.iquintero.kavern.ui.common.StrongProgressBar
 import com.iquintero.kavern.ui.seriesdetail.utils.cleanHtml
 import com.iquintero.kavern.ui.theme.einkBorder
@@ -75,6 +76,10 @@ internal data class GrimmoryBookState(
     val series: List<GrimmoryBook> = emptyList(),
     /** How many parts the book is read and downloaded in; null when the app cannot read it. */
     val parts: Int? = null,
+    /** A Kindle book is being fetched and taken apart, which has to be done before it can be read or kept. */
+    val preparing: Boolean = false,
+    /** The last try at preparing a book failed. */
+    val preparationFailed: Boolean = false,
 )
 
 internal class GrimmoryBookViewModel(
@@ -107,7 +112,8 @@ internal class GrimmoryBookViewModel(
             launch {
                 // A downloaded copy can be read at once; the server, when it answers, has the full count.
                 downloads.downloadedParts(book)?.let { local -> _state.update { it.copy(parts = it.parts ?: local) } }
-                runCatching { books.parts(book) }.getOrNull()?.let { full -> _state.update { it.copy(parts = full) } }
+                // A Kindle book has to be fetched whole to be counted, which waits until the reader asks to read or keep it.
+                if (!book.isKindle) runCatching { books.parts(book) }.getOrNull()?.let { full -> _state.update { it.copy(parts = full) } }
             }
         }
     }
@@ -121,8 +127,22 @@ internal class GrimmoryBookViewModel(
 
     fun download() {
         val book = _state.value.book ?: return
-        val parts = _state.value.parts ?: return
-        viewModelScope.launch { downloads.download(book, parts) }
+        viewModelScope.launch { partsOf(book)?.let { downloads.download(book, it) } }
+    }
+
+    /** Opens the book: [open] is told how many parts it has once that is known, which for a Kindle book means once it is prepared. */
+    fun read(open: (parts: Int) -> Unit) {
+        val book = _state.value.book ?: return
+        viewModelScope.launch { partsOf(book)?.let(open) }
+    }
+
+    private suspend fun partsOf(book: GrimmoryBook): Int? {
+        _state.value.parts?.let { return it }
+        if (_state.value.preparing) return null
+        _state.update { it.copy(preparing = true, preparationFailed = false) }
+        val parts = runCatching { books.parts(book) }.getOrNull()
+        _state.update { it.copy(preparing = false, parts = parts ?: it.parts, preparationFailed = parts == null) }
+        return parts
     }
 
     fun removeDownload() {
@@ -192,7 +212,7 @@ internal fun GrimmoryBookScreen(
             }
             return@Column
         }
-        val readable = book.isReadable && state.parts != null
+        val readable = book.isReadable && (state.parts != null || book.isKindle)
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -230,16 +250,21 @@ internal fun GrimmoryBookScreen(
             }
             Button(
                 onClick = {
-                    onOpenReader(book.id, startPart(book, state.parts ?: 0))
+                    viewModel.read { parts -> onOpenReader(book.id, startPart(book, parts)) }
                 },
-                enabled = readable,
+                enabled = readable && !state.preparing,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                if (state.preparing) {
+                    LoadingIndicator(modifier = Modifier.size(20.dp))
+                } else {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     stringResource(
                         when {
+                            state.preparing -> R.string.grimmory_preparing
                             book.progress <= 0f -> R.string.series_detail_start_reading
                             book.progress >= GrimmoryBook.FINISHED -> R.string.volume_detail_re_read
                             else -> R.string.home_resume
@@ -247,9 +272,16 @@ internal fun GrimmoryBookScreen(
                     ),
                 )
             }
+            if (state.preparationFailed) {
+                Text(
+                    text = stringResource(R.string.grimmory_prepare_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             OutlinedButton(
                 onClick = { if (downloadState == DownloadState.Complete) confirmRemove = true else viewModel.download() },
-                enabled = readable && downloadState != DownloadState.Partial,
+                enabled = readable && !state.preparing && downloadState != DownloadState.Partial,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(if (downloadState == DownloadState.Complete) Icons.Filled.DownloadDone else Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))

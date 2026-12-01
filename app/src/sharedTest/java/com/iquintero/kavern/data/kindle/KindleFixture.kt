@@ -120,7 +120,7 @@ internal object KindleFixture {
         val skeleton0 = """<html><head><title>One</title><link rel="stylesheet" href="kindle:flow:0001?mime=text/css"/></head><body></body></html>"""
         val fragment0 = """<h1 aid="0A">One</h1><p>Hello wor"""
         val fragment1 = """ld</p><img src="kindle:embed:0001?mime=image/jpeg"/>"""
-        val skeleton1 = """<html><head><title>Two</title></head><body></body></html>"""
+        val skeleton1 = """<html><head><title>Two</title><link rel="stylesheet" href="kindle:flow:0001?mime=text/css"/></head><body></body></html>"""
         val fragment2 = """<p>Back to <a href="kindle:pos:fid:0000:off:0000000000">the start</a>, or to <a href="kindle:pos:fid:0001:off:0000000000">half a word</a></p>"""
 
         val bodyAt0 = skeleton0.indexOf("</body>")

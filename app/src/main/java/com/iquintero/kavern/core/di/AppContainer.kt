@@ -74,6 +74,7 @@ class AppContainer private constructor(
             GrimmoryServers(
                 connectivity = connectivity,
                 storage = appContext.filesDir.resolve("grimmory"),
+                cache = appContext.cacheDir.resolve("grimmory"),
                 tokenStores = { url, user, dropPassword -> SecureGrimmoryTokenStore(secure, url, user, dropPassword) },
                 passwordDropped = { url, user -> runBlocking { preferences.dropGrimmoryPassword(url, user) } },
             )

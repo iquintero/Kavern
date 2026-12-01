@@ -33,16 +33,24 @@ internal fun decoded(href: String): String = runCatching { URLDecoder.decode(hre
 /** Reads and remembers the structure of the EPUBs on a Grimmory server. */
 internal class GrimmoryEpubs(
     private val client: GrimmoryClient,
+    private val kindle: GrimmoryKindle? = null,
+    /** Whether a book is a Kindle one, which the app takes apart itself and which the server's EPUB calls know nothing of. */
+    private val isKindle: (Int) -> Boolean = { false },
 ) {
     private val epubs = ConcurrentHashMap<Int, GrimmoryEpub>()
 
-    fun of(bookId: Int): GrimmoryEpub = epubs.getOrPut(bookId) { load(bookId) }
+    fun of(bookId: Int): GrimmoryEpub = epubs.getOrPut(bookId) { kindleEpub(bookId) ?: load(bookId) }
+
+    /** The Kindle book behind [bookId], or null when the book is an EPUB. */
+    fun kindleBook(bookId: Int) = if (isKindle(bookId)) kindle?.of(bookId) else null
+
+    private fun kindleEpub(bookId: Int): GrimmoryEpub? = kindleBook(bookId)?.let { GrimmoryEpub(it.spine, GrimmoryKindle.contentsOf(it.toc), it.sizes) }
 
     /** The structure of the book if it has been read already in this run, without asking the server. */
     fun known(bookId: Int): GrimmoryEpub? = epubs[bookId]
 
     /** The spine of [book] when it is an EPUB, else nothing to read. */
-    fun spineOf(book: GrimmoryBook): List<String> = if (book.format == GrimmoryBook.FORMAT_EPUB) of(book.id).spine else emptyList()
+    fun spineOf(book: GrimmoryBook): List<String> = if (book.isParted) of(book.id).spine else emptyList()
 
     /** How many pages an EPUB has, or null for other formats or when the server cannot read it. */
     fun pagesOf(book: GrimmoryBook): Int? =

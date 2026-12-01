@@ -610,6 +610,8 @@
     <string name="grimmory_in_series">In this series</string>
     <string name="grimmory_printed_pages">%1$d pages</string>
     <string name="grimmory_unsupported_format">This book is a %1$s file, which Kavern cannot open yet.</string>
+    <string name="grimmory_preparing">Preparing the book…</string>
+    <string name="grimmory_prepare_failed">This book could not be opened. It may be protected by DRM, in an older Kindle format, or damaged.</string>
     <string name="grimmory_download">Download</string>
     <string name="grimmory_downloaded">Downloaded</string>
     <string name="grimmory_downloading">Downloading…</string>

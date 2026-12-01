@@ -11,6 +11,9 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 internal class FakeServer(
     private val answer: (Request) -> Triple<Int, String, Map<String, String>>,
 ) {
+    /** Files the server hands out as they are, for the answers that are not text; set by a test that needs one. */
+    var files: (Request) -> ByteArray? = { null }
+
     val requests = mutableListOf<Request>()
 
     val client: OkHttpClient =
@@ -22,6 +25,16 @@ internal class FakeServer(
                 Interceptor { chain ->
                     val request = chain.request()
                     requests += request
+                    files(request)?.let { bytes ->
+                        return@Interceptor Response
+                            .Builder()
+                            .request(request)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("200")
+                            .body(bytes.toResponseBody())
+                            .build()
+                    }
                     val (code, body, headers) = answer(request)
                     Response
                         .Builder()

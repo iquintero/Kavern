@@ -30,7 +30,7 @@ internal class GrimmoryReading(
     /** How many parts the book has (spine files, or pages for a PDF or a comic), or null for a book the app cannot read. */
     fun parts(book: GrimmoryBook): Int? =
         when {
-            book.format == GrimmoryBook.FORMAT_EPUB -> epubs.pagesOf(book)
+            book.isParted -> epubs.pagesOf(book)
             book.isPaged -> paged.pagesOf(book)
             else -> null
         }
@@ -70,7 +70,9 @@ internal class GrimmoryReading(
         page: Int,
     ): String {
         val file = epubs.of(bookId).spine.getOrNull(page) ?: throw GrimmoryHttpException(NOT_FOUND)
-        val html = client.open("api/v1/epub/$bookId/file/$file").use { it.body?.string().orEmpty() }
+        val html =
+            epubs.kindleBook(bookId)?.file(file)?.let { String(it.bytes, Charsets.UTF_8) }
+                ?: client.open("api/v1/epub/$bookId/file/$file").use { it.body?.string().orEmpty() }
         val document = Jsoup.parse(html)
         document.outputSettings().prettyPrint(false)
         document.getAllElements().forEach { element ->

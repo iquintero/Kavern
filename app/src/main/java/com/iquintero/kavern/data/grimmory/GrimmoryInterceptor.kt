@@ -2,6 +2,7 @@ package com.iquintero.kavern.data.grimmory
 
 import com.iquintero.kavern.core.logging.LoggingManager
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -14,7 +15,7 @@ import java.io.IOException
  * through here, since the Grimmory screens talk to the server directly.
  */
 internal class GrimmoryInterceptor(
-    server: GrimmoryServer,
+    private val server: GrimmoryServer,
 ) : Interceptor {
     private val client = server.client
 
@@ -52,6 +53,7 @@ internal class GrimmoryInterceptor(
                 .removeAllQueryParameters("apiKey")
                 .build()
                 .encodedQuery
+        servedFromKindle(request)?.let { return it }
         val upstream = client.openEncoded(request.url.encodedPath, query)
         val body = upstream.body ?: return reply(request, NOT_FOUND)
         return Response
@@ -62,6 +64,23 @@ internal class GrimmoryInterceptor(
             .message("OK")
             .header("Content-Type", upstream.header("Content-Type") ?: "application/octet-stream")
             .body(body)
+            .build()
+    }
+
+    /** A file of a Kindle book, which the server has no way of giving: the book is taken apart here, and this is what it holds. */
+    private fun servedFromKindle(request: Request): Response? {
+        val segments = request.url.pathSegments
+        if (segments.size < FILE_SEGMENTS || segments[2] != "epub" || segments[4] != "file") return null
+        val book = segments[3].toIntOrNull()?.let { server.epubs.kindleBook(it) } ?: return null
+        val file = book.file(segments.drop(FILE_SEGMENTS - 1).joinToString("/")) ?: return reply(request, NOT_FOUND)
+        return Response
+            .Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(OK)
+            .message("OK")
+            .header("Content-Type", file.mime)
+            .body(file.bytes.toResponseBody(file.mime.toMediaType()))
             .build()
     }
 
@@ -99,6 +118,7 @@ internal class GrimmoryInterceptor(
                 encodedPath.split('/').none { DOT_SEGMENT.matches(it) } &&
                 SERVED.any { it.matches(encodedPath) }
 
+        private const val FILE_SEGMENTS = 6
         private const val OK = 200
         private const val NOT_FOUND = 404
         private const val BAD_GATEWAY = 502

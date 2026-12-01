@@ -12,7 +12,7 @@ class SeriesDownloadTest {
         type: String = "EPUB",
     ) = GrimmoryBook(id, "Book $id", emptyList(), "Saga", id.toFloat(), 1, null, null, 0f, type)
 
-    private val books = listOf(book(1), book(2), book(3), book(4, "AZW3"))
+    private val books = listOf(book(1), book(2), book(3), book(4, "FB2"))
 
     @Test
     fun `a series is complete only when every book is on the device`() {
@@ -45,7 +45,7 @@ class SeriesDownloadTest {
 
     @Test
     fun `PDFs and comics are downloaded with the rest of the series`() {
-        val mixed = listOf(book(1), book(2, "PDF"), book(3, "CBX"), book(4, "AZW3"))
+        val mixed = listOf(book(1), book(2, "PDF"), book(3, "CBX"), book(4, "FB2"))
         assertEquals(listOf(1, 2, 3), SeriesDownload.toQueue(mixed, emptyMap(), failed = emptySet()).map { it.id })
         assertEquals(SeriesDownload(books = 3, downloaded = 0, downloading = 0, unreadable = 1), SeriesDownload.of(mixed, emptyMap()))
     }

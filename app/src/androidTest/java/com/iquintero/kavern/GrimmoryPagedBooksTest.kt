@@ -124,7 +124,7 @@ class GrimmoryPagedBooksTest {
 
     @Test
     fun theBookPageStillSaysWhenItCannotOpenTheFile() =
-        withGrimmory(FakeBook(3, "Kindle only", "Saga", 3, fileType = "AZW3")) { _, session ->
+        withGrimmory(FakeBook(3, "Kindle only", "Saga", 3, fileType = "FB2")) { _, session ->
             showBook(3, session)
             waitForText(unsupportedNotice())
             compose.onNodeWithText(label(R.string.series_detail_start_reading)).assertIsNotEnabled()

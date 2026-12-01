@@ -58,6 +58,9 @@ android {
     sourceSets {
         // Migration tests open a database as an old version had it, from the schema kept for that version. Only debug builds carry them.
         getByName("debug").assets.srcDir("$projectDir/schemas")
+        // Test helpers that both the unit tests and the tests on a device use, such as the books built by hand.
+        getByName("test").kotlin.srcDir("src/sharedTest/java")
+        getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
     }
 
     testOptions {

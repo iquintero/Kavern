@@ -11,6 +11,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.iquintero.kavern.core.di.SessionContainer
 import com.iquintero.kavern.core.storage.GrimmoryConfig
+import com.iquintero.kavern.data.grimmory.GrimmoryBook
 import com.iquintero.kavern.ui.grimmory.GrimmoryBookScreen
 import com.iquintero.kavern.ui.grimmory.GrimmoryDownloadsScreen
 import com.iquintero.kavern.ui.grimmory.GrimmoryHistoryScreen
@@ -113,7 +114,10 @@ internal fun NavGraphBuilder.grimmoryGraph(
         val part = entry.arguments?.getInt("part") ?: 0
         val books = remember(config) { session.grimmoryBooks(config) }
         // The reader that suits the book: the held list says what it is, and an EPUB is the answer when nothing is known.
-        val format by produceState<Int?>(null, bookId) { value = runCatching { books.book(bookId)?.format }.getOrNull() ?: EPUB_FORMAT }
+        val format by produceState<Int?>(null, bookId) {
+            value =
+                runCatching { books.book(bookId)?.format?.takeUnless { it == GrimmoryBook.FORMAT_KINDLE } }.getOrNull() ?: EPUB_FORMAT
+        }
         val shown = format ?: return@composable
         ReaderScreen(
             chapterId = bookId,
