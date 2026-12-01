@@ -58,7 +58,7 @@ Both servers use the same reader and the same app settings. What differs is what
 | **EPUB** | Yes | Yes |
 | **PDF** | Yes | Yes |
 | **Comics (CBZ, CBR, CB7, image folders)** | Yes | Yes |
-| **AZW3 and other formats** | - | Listed, but cannot be opened |
+| **AZW3 and other Kindle formats** | Cannot be opened | Listed, but cannot be opened |
 | **Home** (continue reading, in progress, recently added) | Yes, plus want to read | Yes |
 | **Library search, filters and sorting** | Yes | Yes, and it switches between Books and Series |
 | **Collections, reading lists and people** | Yes | No |
@@ -88,6 +88,7 @@ Both servers use the same reader and the same app settings. What differs is what
 
 **With Grimmory**
 
+- Reads EPUB, PDF and comics. Each opens where you left off, and downloads (also a whole series at once) read without the server.
 - Home with Continue reading, the books in progress and recently added. A Library that switches between Books and Series, with search, status and library filters, and sorting. A page for each book and for each series.
 - Progress shown as a percentage, and reading sessions kept with their real times, so reading done offline lands on the day it happened. A History page lists them by day.
 - Sign in with your username and password, or with single sign-on. The password is not stored: the app keeps only tokens, in encrypted storage, and asks you to sign in again if the server stops accepting them (about 30 days away, or a changed password).

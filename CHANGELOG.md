@@ -1,3 +1,23 @@
+## v0.2.4
+
+### Added
+
+- **Grimmory PDFs and comics can be read.** PDF, CBZ, CBR and CB7 books open in the same readers as Kavita's, at the page where you left off, and the page you reach is kept on the server as you read. They can be downloaded and read without the server, one at a time or as part of "Download all" for a series. Formats the app cannot open, such as AZW3, are still listed and left out.
+- A table in the README compares what Kavern does with Kavita and with Grimmory.
+
+### Changed
+
+- **The app is about three quarters smaller to download**: 6.5 MB instead of 24 MB. The reader's fonts are shipped as compact WOFF2 files covering Latin, Cyrillic and Greek (text in other scripts uses the font of the phone), font files the reader never offered are gone, the code is stored compressed, and the libraries' strings are kept only for English, Korean and Chinese, the languages of the app. The installed app takes a little more room on the phone because the code is unpacked when installed.
+
+### Fixed
+
+- **A quick page turn in a PDF no longer fails with "Current page not closed"**: one page is drawn at a time.
+
+### Under the hood
+
+- The series screen is split into smaller files, Kavita's chapter downloads are planned in one tested place, and the database layout is exported and its upgrades tested.
+- `scripts/verify.sh` runs every check, including the tests on a device or emulator, and the device tests that had stopped compiling after the refactor build and pass again. New ones cover Grimmory series downloads, reading while the server is silent, app start and the new formats.
+
 ## v0.2.3
 
 ### Removed
