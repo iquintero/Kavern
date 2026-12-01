@@ -128,5 +128,6 @@ internal class GrimmoryDownloads(
         dao.deleteJobsForChapter(bookId)
         dao.getItemsForChapter(bookId).forEach { storage.deleteDownload(db, it.id) }
         dao.deleteItemsForChapter(bookId)
+        storage.deleteAssets(bookId, bookId, bookId)
     }
 }

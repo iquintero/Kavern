@@ -105,6 +105,29 @@ class DownloadStorageTest {
             assertEquals(item, fixture.dao.getItemById(item.id))
         }
 
+    @Test
+    fun removesTheAssetsOfOneBookAndLeavesTheOthersAlone() =
+        withStorage { fixture ->
+            fun asset(
+                book: Int,
+                name: String,
+            ) = File(fixture.destinationDir, DownloadPaths.epubAssetsRelativeDir(book, book, book) + "/$name").apply {
+                parentFile?.mkdirs()
+                writeText("asset")
+            }
+            val sheet = asset(1, "sheet.css")
+            val font = asset(1, "font.ttf")
+            val other = asset(2, "sheet.css")
+            val page = File(fixture.destinationDir, DownloadPaths.epubPageRelativePath(1, 1, 1, 0)).apply { writeText("page") }
+
+            fixture.storage.deleteAssets(1, 1, 1)
+
+            assertFalse(sheet.exists() || font.exists())
+            assertTrue("another book's assets are kept", other.exists())
+            assertTrue("the pages are not assets", page.exists())
+            fixture.storage.deleteAssets(7, 7, 7)
+        }
+
     private fun download(
         id: Long,
         path: String,

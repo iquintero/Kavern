@@ -56,6 +56,9 @@ internal class EpubDownloadStrategyV2(
             .build()
     private val storageManager = DownloadStorageManager(appContext, appPreferences)
 
+    /** Where the assets (style sheets, fonts, images) already kept are, by address, so that a book's pages share them. */
+    private val keptAssets = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     /**
      * Create a job with missing pages only and return its id, or -1 if nothing to download.
      */
@@ -312,7 +315,7 @@ internal class EpubDownloadStrategyV2(
                         .orEmpty()
                 val fileName = hashName(absoluteUrl) + ext
                 try {
-                    val (localPath, bytes) = downloadBinary(absoluteUrl, "$assetsRelativeDir/$fileName", (config as? KavitaConfig)?.apiKey.orEmpty(), calls, pending)
+                    val (localPath, bytes) = keepAsset(absoluteUrl, "$assetsRelativeDir/$fileName", (config as? KavitaConfig)?.apiKey.orEmpty(), calls, pending)
                     totalBytes += bytes
                     replacements[src] = toHtmlUri(localPath)
                 } catch (e: IOException) {
@@ -323,11 +326,93 @@ internal class EpubDownloadStrategyV2(
                 }
             }
 
+            val apiKey = (config as? KavitaConfig)?.apiKey.orEmpty()
+            for (href in EpubStyles.links(html)) {
+                if (replacements.containsKey(href)) continue
+                val sheetUrl = absoluteAssetUrl(href, config.serverUrl) ?: continue
+                try {
+                    val (localPath, bytes) = keepStyleSheet(sheetUrl, assetsRelativeDir, apiKey, calls, pending)
+                    totalBytes += bytes
+                    replacements[href] = toHtmlUri(localPath)
+                } catch (e: IOException) {
+                    if (!isPermanentAssetFailure(e)) throw e
+                    LoggingManager.w("EpubDownloadV2", "Skipping unavailable style sheet (${e.message})")
+                }
+            }
+
             for ((old, new) in replacements) {
                 result = result.replace(old, new)
             }
             Pair(result, totalBytes)
         }
+
+    /**
+     * Keeps a style sheet and what it uses (fonts, images) beside the page: the sheet is written with each of its `url(...)` naming the
+     * file kept for it, so the sheet works from where it is kept. Returns where the sheet is and how many bytes all of it came to.
+     */
+    private suspend fun keepStyleSheet(
+        sheetUrl: String,
+        assetsRelativeDir: String,
+        apiKey: String,
+        calls: Call.Factory,
+        pending: DownloadStorageManager.DownloadWrite,
+    ): Pair<String, Long> =
+        withContext(Dispatchers.IO) {
+            keptAssets[sheetUrl]?.takeIf { storageManager.exists(it) }?.let { return@withContext it to 0L }
+            val css = fetchText(sheetUrl, apiKey, calls)
+            var total = 0L
+            val names = mutableMapOf<String, String>()
+            for ((ref, assetUrl) in EpubStyles.assets(css, sheetUrl)) {
+                val ext =
+                    assetUrl
+                        .substringBefore('?')
+                        .substringAfterLast('.', "")
+                        .takeIf { it.length in 2..5 }
+                        ?.let { ".$it" }
+                        .orEmpty()
+                val name = hashName(assetUrl) + ext
+                try {
+                    total += keepAsset(assetUrl, "$assetsRelativeDir/$name", apiKey, calls, pending).second
+                    names[ref] = name
+                } catch (e: IOException) {
+                    if (!isPermanentAssetFailure(e)) throw e
+                    LoggingManager.w("EpubDownloadV2", "Skipping unavailable style sheet asset (${e.message})")
+                }
+            }
+            val stored = pending.write("$assetsRelativeDir/${hashName(sheetUrl)}.css", EpubStyles.rewrite(css, names).byteInputStream())
+            keptAssets[sheetUrl] = stored.localPath
+            stored.localPath to total + stored.bytes
+        }
+
+    private fun fetchText(
+        url: String,
+        apiKey: String,
+        calls: Call.Factory,
+    ): String =
+        calls
+            .newCall(
+                Request
+                    .Builder()
+                    .url(url)
+                    .addHeader("x-api-key", apiKey)
+                    .build(),
+            ).execute()
+            .use { response ->
+                if (!response.isSuccessful) throw AssetHttpException(response.code)
+                response.body?.string() ?: throw IOException("Empty body")
+            }
+
+    /** Keeps an asset, or finds it where an earlier page kept it: the bytes are counted only when they were fetched now. */
+    private suspend fun keepAsset(
+        url: String,
+        relativePath: String,
+        apiKey: String,
+        calls: Call.Factory,
+        pending: DownloadStorageManager.DownloadWrite,
+    ): Pair<String, Long> {
+        keptAssets[url]?.takeIf { storageManager.exists(it) }?.let { return it to 0L }
+        return downloadBinary(url, relativePath, apiKey, calls, pending).also { keptAssets[url] = it.first }
+    }
 
     /**
      * Download a binary asset and return the local URI + byte size.
@@ -397,5 +482,7 @@ internal fun absoluteAssetUrl(
         src.startsWith("//") -> "${serverUrl.substringBefore("://", missingDelimiterValue = "https")}:$src"
         src.startsWith("http://") || src.startsWith("https://") -> src
         src.startsWith("/") -> serverUrl.trimEnd('/') + src
+        // Grimmory writes the files of a book as `api/v1/...`, which is relative to the server.
+        src.startsWith("api/v1/") -> serverUrl.trimEnd('/') + "/" + src
         else -> null
     }

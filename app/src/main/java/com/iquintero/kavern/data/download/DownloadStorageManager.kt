@@ -229,6 +229,27 @@ class DownloadStorageManager internal constructor(
             }
         }
 
+    /** Removes the assets (style sheets, fonts, images) kept beside the pages of a book, and nothing else. */
+    suspend fun deleteAssets(
+        seriesId: Int,
+        volumeId: Int?,
+        chapterId: Int,
+    ) {
+        withContext(Dispatchers.IO) {
+            storageChanges.withLock {
+                val relative = DownloadPaths.epubAssetsRelativeDir(seriesId, volumeId, chapterId)
+                val root = appPreferences.downloadLocationUriFlow.first()
+                runCatching {
+                    if (root == null) {
+                        relative.split('/').fold(DownloadPaths.baseDir(appContext, profile)) { dir, segment -> File(dir, segment) }.deleteRecursively()
+                    } else {
+                        relative.split('/').fold(downloadDocumentRoot(root)) { dir, segment -> dir?.findFile(segment) }?.delete()
+                    }
+                }.onFailure { LoggingManager.w("DownloadStorage", "Could not remove the assets of a book", it) }
+            }
+        }
+    }
+
     suspend fun clearAll() {
         withContext(Dispatchers.IO) {
             val customRoot = appPreferences.downloadLocationUriFlow.first()
