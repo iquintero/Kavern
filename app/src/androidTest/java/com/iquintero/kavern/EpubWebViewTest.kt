@@ -143,6 +143,45 @@ class EpubWebViewTest {
         }
     }
 
+    @Test
+    fun offlineEpubAppliesTheKeptStyleSheetAndLoadsTheFontItNames() {
+        val directory =
+            java.nio.file.Files
+                .createTempDirectory(compose.activity.cacheDir.toPath(), "epub-style-test")
+                .toFile()
+        try {
+            // A font that the app has anyway, kept beside the page as a book keeps its own.
+            val font =
+                File(directory, "bookfont.woff2").apply {
+                    writeBytes(
+                        compose.activity.assets
+                            .open("fonts/Noto_Sans/NotoSans-Variable.woff2")
+                            .use { it.readBytes() },
+                    )
+                }
+            val sheet =
+                File(directory, "book.css").apply {
+                    writeText(
+                        "@font-face { font-family: 'KeptBookFont'; src: url(\"bookfont.woff2\"); } h1 { text-transform: uppercase; letter-spacing: 3px; font-family: 'KeptBookFont', serif; }",
+                    )
+                }
+
+            fun uri(file: File) = file.toURI().toString().replace("file:/", "file:///")
+            val html = """<link rel="stylesheet" href="${uri(sheet)}"><h1 id="title">Kept title</h1>"""
+            val reader = mount(ReaderPageResult(html, true, setOf(uri(sheet), uri(font))), null)
+            Thread.sleep(3000)
+            val seen =
+                rawEvaluate(
+                    reader,
+                    "JSON.stringify({transform: getComputedStyle(document.getElementById('title')).textTransform, sheets: document.styleSheets.length, link: document.querySelector('link') && document.querySelector('link').href, fonts: Array.from(document.fonts).map(f => f.family + ':' + f.status)})",
+                )
+            awaitJs(reader, "getComputedStyle(document.getElementById('title')).textTransform === 'uppercase'", seen.orEmpty())
+            awaitJs(reader, "Array.from(document.fonts).some(font => font.family.replace(/['\"]/g, '') === 'KeptBookFont' && font.status === 'loaded')", seen.orEmpty())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private fun mount(
         page: ReaderPageResult,
         config: AppConfig?,
@@ -208,8 +247,22 @@ class EpubWebViewTest {
     private fun awaitJs(
         reader: ReaderFixture,
         expression: String,
+        context: String = "",
     ) {
-        compose.waitUntil(10_000) { evaluate(reader, expression) == "true" }
+        try {
+            compose.waitUntil(10_000) { evaluate(reader, expression) == "true" }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError("$expression -> $context", e)
+        }
+    }
+
+    private fun rawEvaluate(
+        reader: ReaderFixture,
+        expression: String,
+    ): String? {
+        val result = ArrayBlockingQueue<String>(1)
+        compose.runOnUiThread { reader.webView.evaluateJavascript(expression) { value -> result.offer(value ?: "null") } }
+        return result.poll(5, TimeUnit.SECONDS)
     }
 
     private fun evaluate(

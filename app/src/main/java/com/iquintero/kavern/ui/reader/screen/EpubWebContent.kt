@@ -59,7 +59,7 @@ internal class EpubWebContent(
                 }
             }.addPathHandler(offlinePrefix) { token ->
                 val path = paths.getOrNull(token.toIntOrNull() ?: -1)
-                path?.let { openImage(context, it) } ?: blockedResource()
+                path?.let { openOffline(context, it) } ?: blockedResource()
             }.build()
 
     val documentUrl = "$READER_ORIGIN/_kavern/document/${UUID.randomUUID()}"
@@ -155,22 +155,51 @@ internal class EpubWebContent(
         return kavita?.fetch(url) ?: blockedResource()
     }
 
-    private fun openImage(
+    /** A kept file of the book: a style sheet is given with its fonts and images pointing at the other kept files, anything else as it is. */
+    private fun openOffline(
         context: Context,
         path: String,
     ): WebResourceResponse? {
-        return try {
+        val name = Uri.parse(path).lastPathSegment.orEmpty()
+        if (!name.endsWith(".css", ignoreCase = true)) return openImage(context, path)
+        val css = runCatching { openInput(context, Uri.parse(path))?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull() ?: return null
+        val rewritten = rewriteCssUrls(css) { reference -> offlineIndexByName[reference.substringBefore('?')]?.let { "$READER_ORIGIN$offlinePrefix$it" } }
+        return WebResourceResponse("text/css", "utf-8", rewritten.byteInputStream())
+    }
+
+    /** The kept files by name, which is how a kept style sheet names the fonts and images beside it. */
+    private val offlineIndexByName = paths.withIndex().associate { (index, path) -> Uri.parse(path).lastPathSegment.orEmpty() to index }
+
+    private fun openInput(
+        context: Context,
+        uri: Uri,
+    ): java.io.InputStream? = if (uri.scheme == "content") context.contentResolver.openInputStream(uri) else uri.path?.let { File(it).inputStream() }
+
+    private fun openImage(
+        context: Context,
+        path: String,
+    ): WebResourceResponse? =
+        try {
             val uri = Uri.parse(path)
             val type = if (uri.scheme == "content") context.contentResolver.getType(uri) else null
-            val guessed = URLConnection.guessContentTypeFromName(uri.lastPathSegment)
-            val input = if (uri.scheme == "content") context.contentResolver.openInputStream(uri) else File(uri.path ?: return null).inputStream()
-            input?.let { WebResourceResponse(type?.takeIf { it.startsWith("image/") } ?: guessed ?: "application/octet-stream", null, it) }
+            val guessed = URLConnection.guessContentTypeFromName(uri.lastPathSegment) ?: kindOfKeptFile(uri.lastPathSegment)
+            openInput(context, uri)?.let { WebResourceResponse(type?.takeIf { it.startsWith("image/") } ?: guessed ?: "application/octet-stream", null, it) }
         } catch (_: IOException) {
             null
         } catch (_: SecurityException) {
             null
         }
-    }
+
+    /** What Android's own guess does not know: the fonts that books keep beside their pages. */
+    private fun kindOfKeptFile(name: String?): String? =
+        when (name?.substringAfterLast('.', "")?.lowercase()) {
+            "ttf" -> "font/ttf"
+            "otf" -> "font/otf"
+            "woff" -> "font/woff"
+            "woff2" -> "font/woff2"
+            "svg" -> "image/svg+xml"
+            else -> null
+        }
 }
 
 private val CSS_URL = Regex("""url\(\s*(["']?)([^"')]+)\1\s*\)""", RegexOption.IGNORE_CASE)
