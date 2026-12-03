@@ -70,7 +70,7 @@ class EpubReaderStyleTest {
 
     @Test
     fun `scroll anchor script reports both position formats the restore script understands`() {
-        assertTrue(EPUB_SCROLL_ANCHOR_JS.contains("'idx:' + bestIdx"))
+        assertTrue(EPUB_SCROLL_ANCHOR_JS.contains("'idx:' + raw.indexOf(best)"))
         assertTrue(EPUB_SCROLL_ANCHOR_JS.contains("'id(\\\"' + best.id"))
         assertNotNull(EPUB_SCROLL_ANCHOR_JS.trim().takeIf { it.startsWith("(function()") && it.endsWith("})();") })
     }

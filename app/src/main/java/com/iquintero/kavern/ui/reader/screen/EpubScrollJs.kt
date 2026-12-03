@@ -33,7 +33,8 @@ internal const val EPUB_SCROLL_ANCHOR_JS =
     var best = elems[bestIdx];
     if (!best) return null;
     if (best.id) return 'id(\"' + best.id + '\")';
-    return 'idx:' + bestIdx;
+    // The index is into every element of the body, as paged mode and epubScrollToElementJs count, not into the list above.
+    return 'idx:' + raw.indexOf(best);
 })();
 """
 

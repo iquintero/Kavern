@@ -12,7 +12,9 @@ import com.iquintero.kavern.domain.model.AppConfig
 import com.iquintero.kavern.domain.model.ReaderPageResult
 import com.iquintero.kavern.ui.reader.model.ReaderFontOption
 import com.iquintero.kavern.ui.reader.model.readerFontOptions
+import com.iquintero.kavern.ui.reader.screen.EPUB_SCROLL_ANCHOR_JS
 import com.iquintero.kavern.ui.reader.screen.ReaderWebView
+import com.iquintero.kavern.ui.reader.screen.epubScrollToElementJs
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -180,6 +182,22 @@ class EpubWebViewTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    @Test
+    fun aSavedPositionWithoutAnIdComesBackToTheSameElement() {
+        // Empty elements (anchors, line breaks, spacers) are not places the reader can be at, but they are in the page.
+        val filler = (1..40).joinToString("") { "<a name=\"n$it\"></a><br><div style=\"height:0\"></div><p>Paragraph $it ${"word ".repeat(60)}</p>" }
+        val reader = mount(ReaderPageResult("<div></div><span></span>$filler", true), null)
+        awaitJs(reader, "document.readyState === 'complete' && document.querySelectorAll('p').length === 40")
+        rawEvaluate(reader, "window.scrollTo(0, document.querySelectorAll('p')[25].getBoundingClientRect().top + window.pageYOffset)")
+        val before = rawEvaluate(reader, "Math.round(window.scrollY)")
+        val token = rawEvaluate(reader, EPUB_SCROLL_ANCHOR_JS)
+        assertNotNull(token)
+        rawEvaluate(reader, "window.scrollTo(0, 0)")
+        rawEvaluate(reader, epubScrollToElementJs(org.json.JSONTokener(token!!).nextValue() as String))
+        val after = rawEvaluate(reader, "Math.round(window.scrollY)")
+        assertEquals("the saved place $token is where the reader was", before, after)
     }
 
     private fun mount(
