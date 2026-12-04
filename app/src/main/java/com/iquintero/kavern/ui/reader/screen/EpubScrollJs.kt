@@ -65,3 +65,29 @@ internal fun epubScrollToElementJs(token: String): String {
         })();
         """.trimIndent()
 }
+
+/**
+ * Tells the app, through the script bridge, that the page has stopped moving: its fonts are loaded and its images have their size.
+ * [restore] is run first (to put a scrolling page back at its place, which fonts and images may have moved), and a page that never
+ * settles is given up on after [SETTLE_LIMIT_MS] so the reader is never left blank.
+ */
+internal fun readerSettledJs(restore: String?): String =
+    """
+    (function() {
+        var done = false;
+        function finish() {
+            if (done) return;
+            done = true;
+            ${restore.orEmpty()}
+            if (window.$PAGED_BRIDGE_NAME && window.$PAGED_BRIDGE_NAME.ready) window.$PAGED_BRIDGE_NAME.ready();
+        }
+        var waits = [document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()];
+        Array.prototype.forEach.call(document.images, function(img) {
+            if (!img.complete) waits.push(new Promise(function(done) { img.addEventListener('load', done); img.addEventListener('error', done); }));
+        });
+        Promise.all(waits).then(finish, finish);
+        setTimeout(finish, $SETTLE_LIMIT_MS);
+    })();
+    """.trimIndent()
+
+internal const val SETTLE_LIMIT_MS = 800

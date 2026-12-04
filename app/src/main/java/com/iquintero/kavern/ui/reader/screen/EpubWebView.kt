@@ -159,6 +159,8 @@ internal fun ReaderWebView(
     val currentStyle by rememberUpdatedState(styleJs)
     val scrollHandler = remember { Handler(Looper.getMainLooper()) }
     var scrollRunnable: Runnable? by remember { mutableStateOf(null) }
+    // Shows the page if it never says it has settled; only the one for the page being loaded may run.
+    val revealFallback = remember { arrayOfNulls<Runnable>(1) }
 
     val density = LocalDensity.current
     val nextPageLabel = stringResource(R.string.reader_next_page)
@@ -289,6 +291,12 @@ internal fun ReaderWebView(
                             ) {
                                 post { currentOnPagedChanged(current, total) }
                             }
+
+                            /** The page has stopped moving, so it can be shown. */
+                            @JavascriptInterface
+                            fun ready() {
+                                post { alpha = 1f }
+                            }
                         },
                         PAGED_BRIDGE_NAME,
                     )
@@ -297,7 +305,10 @@ internal fun ReaderWebView(
                         if (currentPaged) {
                             // The view was hidden while loading so the new page can slide in without a flash.
                             val enter = currentEnter
-                            view.evaluateJavascript(pagedStartJs(currentScrollId, currentOpenAtEnd, enter, currentAnimatePages)) { view.alpha = 1f }
+                            view.evaluateJavascript(pagedStartJs(currentScrollId, currentOpenAtEnd, enter, currentAnimatePages)) {
+                                // A page turned to is shown at once so it can slide in; a page opened is shown when its fonts are in.
+                                if (enter != 0) view.alpha = 1f else view.evaluateJavascript(readerSettledJs("if (window.__ik) window.__ik.relayout();"), null)
+                            }
                             reportPagedHeight(view, density)
                             consumeEnter()
                             consumeScrollId()
@@ -305,11 +316,12 @@ internal fun ReaderWebView(
                             currentScrollY?.let { consumeScroll() }
                             return@configureEpubWebView
                         }
-                        view.alpha = 1f
-                        currentScrollId?.let { id ->
-                            view.evaluateJavascript(epubScrollToElementJs(id), null)
+                        val place = currentScrollId?.let { epubScrollToElementJs(it) }
+                        place?.let {
+                            view.evaluateJavascript(it, null)
                             consumeScrollId()
                         }
+                        view.evaluateJavascript(readerSettledJs(place), null)
                         currentScrollY?.let { y ->
                             view.post {
                                 view.scrollTo(0, y)
@@ -381,11 +393,12 @@ internal fun ReaderWebView(
                 webView.isVerticalScrollBarEnabled = !paged
                 if (loadedContent !== content) {
                     loadedContent = content
-                    if (paged && enterDirection != 0) {
-                        // Keep the incoming page invisible until it is positioned and ready to slide in.
-                        webView.alpha = 0f
-                        webView.postDelayed({ webView.alpha = 1f }, PAGED_ENTER_FALLBACK_MS)
-                    }
+                    // A page is not shown while it loads, or the reader would see it at the top, then jumping to its place, then
+                    // re-wrapping as fonts arrive. A page that is turned to slides in once positioned; one that is opened is
+                    // shown when it has settled. Either way it is shown after a while whatever happens.
+                    webView.alpha = 0f
+                    revealFallback[0]?.let(webView::removeCallbacks)
+                    revealFallback[0] = Runnable { webView.alpha = 1f }.also { webView.postDelayed(it, PAGED_ENTER_FALLBACK_MS) }
                     content.load(webView, cssBlock)
                 } else {
                     webView.evaluateJavascript(styleJs, null)

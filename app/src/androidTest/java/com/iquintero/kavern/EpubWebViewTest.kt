@@ -225,13 +225,33 @@ class EpubWebViewTest {
         assertEquals("the saved place $token is page 5", "4", rawEvaluate(reader, "window.__ik.current()"))
     }
 
+    @Test
+    fun aPageIsNotShownUntilItsFontsAreInAndItStaysWhereItWasPutOnceShown() {
+        val filler = (1..60).joinToString("") { "<p id=\"p$it\">Paragraph $it ${"Příliš žluťoučký kůň ".repeat(25)}</p>" }
+        val reader = mount(ReaderPageResult(filler, true), null, initialScrollId = "id(\"p30\")", font = notoSans)
+        var shownAt: Float? = null
+        compose.waitUntil(10_000) {
+            val alpha = compose.runOnIdle { reader.webView.alpha }
+            if (alpha == 1f) shownAt = rawEvaluate(reader, "document.getElementById('p30').getBoundingClientRect().top")?.toFloatOrNull()
+            alpha == 1f
+        }
+        assertEquals("fonts are in when the page is shown", "true", evaluate(reader, "Array.from(document.fonts).every(f => f.status !== 'loading')"))
+        Thread.sleep(1500)
+        val later = rawEvaluate(reader, "document.getElementById('p30').getBoundingClientRect().top")?.toFloatOrNull()
+        assertNotNull(shownAt)
+        assertTrue("the place moved from $shownAt to $later after the page was shown", kotlin.math.abs(shownAt!! - later!!) < 1f)
+        assertTrue("and it is where it was asked to be: $later", kotlin.math.abs(later) < 40f)
+    }
+
     private fun mount(
         page: ReaderPageResult,
         config: AppConfig?,
         initialScrollId: String? = null,
         paged: Boolean = false,
+        font: ReaderFontOption? = null,
     ): ReaderFixture {
         val fixture = ReaderFixture(page, initialScrollId)
+        font?.let { fixture.font.value = it }
         compose.setContent {
             TestTheme(darkTheme = false) {
                 val currentPage = fixture.page.value
