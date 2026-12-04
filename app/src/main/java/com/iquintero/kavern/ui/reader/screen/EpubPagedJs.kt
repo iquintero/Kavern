@@ -145,9 +145,28 @@ internal val PAGED_RUNTIME_JS =
             }
         }
 
-        function build() {
+        // Where a page that starts at the line at [y] starts: between that line and the one above it.
+        function lineBoundaryAt(y) {
+            var first = -1;
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].bottom > y + 2) { first = i; break; }
+            }
+            if (first < 0) return null;
+            var top = items[first].top;
+            var above = 0;
+            for (var j = 0; j < first; j++) {
+                if (items[j].bottom <= top + 0.5 && items[j].bottom > above) above = items[j].bottom;
+            }
+            // The first page already starts at the first line.
+            return above > 0 ? Math.round((above + top) / 2) : null;
+        }
+
+        // [keepAt] is a position in the document the reader should find at the top of a page, so that laying the book out again
+        // for another height does not move the text the reader was at.
+        function build(keepAt) {
             ensureSpacer();
             items = collect();
+            var pin = typeof keepAt === 'number' ? lineBoundaryAt(keepAt) : null;
             stops = [0];
             var h = viewHeight();
             var y = 0;
@@ -172,6 +191,8 @@ internal val PAGED_RUNTIME_JS =
                 }
                 if (!more) break;
                 if (next === null || next - y < h * 0.4) next = y + h;
+                // Not for a sliver: a page of a few lines would be worse than starting the reader a few lines early.
+                if (pin !== null && pin - y > h * 0.1 && next > pin - 1) next = pin;
                 stops.push(next);
                 y = next;
             }
@@ -368,8 +389,10 @@ internal val PAGED_RUNTIME_JS =
             var frac = within ? parseFloat(within[1]) : 0;
             var el = resolve(within ? token.substring(0, within.index) : token);
             if (!el || !el.getBoundingClientRect) return false;
-            ensure();
-            ik.go(pageForY(docTop(el) + frac * el.getBoundingClientRect().height));
+            // Pages are laid out so that one begins at the saved place; otherwise it is somewhere in the middle of a page.
+            var at = docTop(el) + frac * el.getBoundingClientRect().height;
+            build(at);
+            ik.go(pageForY(at));
             anchor = el;
             anchorFrac = frac;
             return true;
@@ -378,7 +401,7 @@ internal val PAGED_RUNTIME_JS =
         // Call after anything that can change the layout (style change, fonts, images, resize).
         ik.relayout = function() {
             var y = anchorY();
-            build();
+            build(y === null ? undefined : y);
             var page = y === null ? pageForY(scrollTop()) : pageForY(y);
             var target = Math.max(0, Math.min(stops.length - 1, page));
             scrollToStop(target);

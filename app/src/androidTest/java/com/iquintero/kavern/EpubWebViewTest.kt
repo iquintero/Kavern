@@ -243,6 +243,31 @@ class EpubWebViewTest {
         assertTrue("and it is where it was asked to be: $later", kotlin.math.abs(later) < 40f)
     }
 
+    @Test
+    fun aPagedPageDoesNotMoveWhenTheWindowIsResizedJustAfterItOpens() {
+        // The reader hides the system bars as it opens, which resizes the window a moment after the page has loaded.
+        val text = (1..80).joinToString("") { "<p id=\"p$it\">Paragraph $it ${"word and more words ".repeat(30)}</p>" }
+        val reader = mount(ReaderPageResult(text, true), null, initialScrollId = "id(\"p20\")~0.4000", paged = true)
+        var seen: String? = null
+        compose.waitUntil(10_000) {
+            val alpha = compose.runOnIdle { reader.webView.alpha }
+            if (alpha == 1f) seen = rawEvaluate(reader, "window.__ik.anchorToken()")
+            alpha == 1f
+        }
+        compose.runOnIdle { reader.inset.value = 140 }
+        compose.waitForIdle()
+        Thread.sleep(2000)
+        val later = rawEvaluate(reader, "window.__ik.anchorToken()")
+        assertEquals("the page moved after it was shown", seen, later)
+        val shownAt =
+            Regex("""p20.{1,3}\)~(0\.\d+)""")
+                .find(seen.orEmpty())
+                ?.groupValues
+                ?.get(1)
+                ?.toDouble()
+        assertTrue("it opens at the saved place, not $seen", shownAt != null && shownAt in 0.25..0.41)
+    }
+
     private fun mount(
         page: ReaderPageResult,
         config: AppConfig?,
@@ -271,6 +296,7 @@ class EpubWebViewTest {
                     onWebViewReady = { fixture.webView = it },
                     pendingScrollId = fixture.scrollId.value,
                     paged = paged,
+                    insetTopPx = fixture.inset.value,
                     onConsumeScrollId = { fixture.scrollId.value = null },
                 )
             }
@@ -348,6 +374,7 @@ class EpubWebViewTest {
         val page = mutableStateOf(page)
         val font = mutableStateOf(ReaderFontOption("default", "Default", "serif"))
         val scrollId = mutableStateOf(initialScrollId)
+        val inset = mutableStateOf(0)
         lateinit var webView: WebView
     }
 
