@@ -153,9 +153,10 @@ internal val PAGED_RUNTIME_JS =
             }
             if (first < 0) return null;
             var top = items[first].top;
+            // Every line before it counts, also one whose box reaches down over this line's: the boundary is then in the overlap.
             var above = 0;
             for (var j = 0; j < first; j++) {
-                if (items[j].bottom <= top + 0.5 && items[j].bottom > above) above = items[j].bottom;
+                if (items[j].bottom > above) above = items[j].bottom;
             }
             // The first page already starts at the first line.
             return above > 0 ? Math.round((above + top) / 2) : null;

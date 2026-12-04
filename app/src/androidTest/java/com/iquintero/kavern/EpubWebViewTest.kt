@@ -259,6 +259,7 @@ class EpubWebViewTest {
         Thread.sleep(2000)
         val later = rawEvaluate(reader, "window.__ik.anchorToken()")
         assertEquals("the page moved after it was shown", seen, later)
+        assertEquals("a line is cut off at the top of the page: ${rawEvaluate(reader, CUT_LINES_JS)}", "0", rawEvaluate(reader, "($CUT_LINES_JS).length"))
         val shownAt =
             Regex("""p20.{1,3}\)~(0\.\d+)""")
                 .find(seen.orEmpty())
@@ -266,6 +267,24 @@ class EpubWebViewTest {
                 ?.get(1)
                 ?.toDouble()
         assertTrue("it opens at the saved place, not $seen", shownAt != null && shownAt in 0.25..0.41)
+    }
+
+    @Test
+    fun aPagedPageNeverStartsInTheMiddleOfALineWhenTheLinesOverlap() {
+        // Lines whose boxes are taller than the distance between them overlap; the page must still begin between two of them.
+        val text = (1..60).joinToString("") { "<p id=\"p$it\">Paragraph $it ${"word and more words ".repeat(24)}</p>" }
+        val reader = mount(ReaderPageResult(text, true), null, initialScrollId = "id(\"p20\")~0.4000", paged = true)
+        awaitJs(reader, "window.__ik && window.__ik.count() > 6")
+        rawEvaluate(
+            reader,
+            // The line height is set 2px under the height of a line's box, as it is with real books and fonts.
+            "(function(){var r=document.createRange();r.selectNodeContents(document.getElementById('p5').firstChild);var h=r.getClientRects()[0].height;" +
+                "var s=document.createElement('style');s.textContent='p{margin:0 !important;line-height:'+(h-2)+'px !important}';document.head.appendChild(s);window.__ik.relayout();})()",
+        )
+        compose.runOnIdle { reader.inset.value = 90 }
+        compose.waitForIdle()
+        Thread.sleep(1500)
+        assertEquals("a line is cut off at the top of the page: ${rawEvaluate(reader, CUT_LINES_JS)}", "0", rawEvaluate(reader, "($CUT_LINES_JS).length"))
     }
 
     private fun mount(
@@ -390,3 +409,23 @@ private fun testImage(): ByteArray =
         }
         output.toByteArray()
     }
+
+/** The text lines that cross the top edge of the window, which a page must never start in the middle of. */
+private const val CUT_LINES_JS =
+    """
+    (function() {
+        var out = [];
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+        var range = document.createRange();
+        var node;
+        while ((node = walker.nextNode())) {
+            if (!node.nodeValue || !node.nodeValue.trim()) continue;
+            range.selectNodeContents(node);
+            var rects = range.getClientRects();
+            for (var i = 0; i < rects.length; i++) {
+                if (rects[i].height > 1 && rects[i].top < -3 && rects[i].bottom > 3) out.push(Math.round(rects[i].top) + ':' + Math.round(rects[i].bottom));
+            }
+        }
+        return out;
+    })()
+    """
