@@ -42,3 +42,8 @@ data class ReaderTocItem(
     val anchor: String? = null,
     val depth: Int = 0,
 )
+
+private val WITHIN_ELEMENT = Regex("""~0\.\d+$""")
+
+/** A saved reading position without the `~0.4231` that says how far down its element the reader was, as servers other than Grimmory expect it. */
+fun String.withoutOffsetWithinElement(): String = replace(WITHIN_ELEMENT, "")

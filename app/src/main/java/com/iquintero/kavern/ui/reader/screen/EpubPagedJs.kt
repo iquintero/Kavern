@@ -332,13 +332,22 @@ internal val PAGED_RUNTIME_JS =
         };
         ik.last = function() { ik.go(ik.count() - 1); };
 
-        // Token stored as reading progress: an XPath id() expression, or idx:<n> into body *.
+        // Token stored as reading progress: an XPath id() expression, or idx:<n> into body *, then "~0.4231" for how far down
+        // that element the top of the page is. Without it a paragraph that runs over two pages brings the reader back to its start.
         ik.anchorToken = function() {
             var el = firstVisibleElement();
             if (!el) return null;
-            if (el.id) return 'id(' + JSON.stringify(el.id) + ')';
-            var index = Array.prototype.indexOf.call(document.body.querySelectorAll('*'), el);
-            return index >= 0 ? 'idx:' + index : null;
+            var base;
+            if (el.id) {
+                base = 'id(' + JSON.stringify(el.id) + ')';
+            } else {
+                var index = Array.prototype.indexOf.call(document.body.querySelectorAll('*'), el);
+                if (index < 0) return null;
+                base = 'idx:' + index;
+            }
+            var rect = el.getBoundingClientRect();
+            var frac = rect.height > 0 ? Math.max(0, Math.min(0.99, -rect.top / rect.height)) : 0;
+            return frac > 0 ? base + '~' + frac.toFixed(4) : base;
         };
 
         function resolve(token) {
@@ -355,12 +364,14 @@ internal val PAGED_RUNTIME_JS =
         }
 
         ik.goToToken = function(token) {
-            var el = resolve(token);
+            var within = /~(0\.\d+)${'$'}/.exec(token || '');
+            var frac = within ? parseFloat(within[1]) : 0;
+            var el = resolve(within ? token.substring(0, within.index) : token);
             if (!el || !el.getBoundingClientRect) return false;
             ensure();
-            ik.go(pageForY(docTop(el)));
+            ik.go(pageForY(docTop(el) + frac * el.getBoundingClientRect().height));
             anchor = el;
-            anchorFrac = 0;
+            anchorFrac = frac;
             return true;
         };
 

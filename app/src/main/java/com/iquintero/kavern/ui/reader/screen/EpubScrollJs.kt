@@ -18,28 +18,33 @@ internal const val EPUB_SCROLL_ANCHOR_JS =
         elems.push(el);
     }
     if (elems.length === 0) return null;
-    var y = window.pageYOffset;
-    var bestIdx = 0;
-    var bestDist = 1e9;
+    // The deepest element the top of the window is in and how far down it; between elements, the last one above it.
+    var best = null;
+    var above = null;
     for (var i = 0; i < elems.length; i++) {
-        var el = elems[i];
-        var top = el.getBoundingClientRect().top + window.pageYOffset;
-        var dist = Math.abs(top - y);
-        if (dist < bestDist) {
-            bestDist = dist;
-            bestIdx = i;
-        }
+        var r = elems[i].getBoundingClientRect();
+        if (r.top > 1) break;
+        above = elems[i];
+        if (r.bottom > 0) best = elems[i];
     }
-    var best = elems[bestIdx];
-    if (!best) return null;
-    if (best.id) return 'id(\"' + best.id + '\")';
+    best = best || above || elems[0];
+    var rect = best.getBoundingClientRect();
+    var frac = rect.height > 0 ? Math.max(0, Math.min(0.99, -rect.top / rect.height)) : 0;
+    var suffix = frac > 0 ? '~' + frac.toFixed(4) : '';
+    if (best.id) return 'id(\"' + best.id + '\")' + suffix;
     // The index is into every element of the body, as paged mode and epubScrollToElementJs count, not into the list above.
-    return 'idx:' + raw.indexOf(best);
+    return 'idx:' + raw.indexOf(best) + suffix;
 })();
 """
 
+/** The `~0.4231` that ends a saved position: how far down its element the reader was. */
+private val WITHIN_ELEMENT = Regex("""~(0\.\d+)$""")
+
 /** Scrolls to a position saved by [EPUB_SCROLL_ANCHOR_JS] or by paged mode. */
-internal fun epubScrollToElementJs(id: String): String {
+internal fun epubScrollToElementJs(token: String): String {
+    val within = WITHIN_ELEMENT.find(token)
+    val id = if (within != null) token.removeRange(within.range) else token
+    val fraction = within?.groupValues?.get(1) ?: "0"
     val element =
         if (id.startsWith("idx:")) {
             val index = id.removePrefix("idx:").toIntOrNull() ?: -1
@@ -56,7 +61,7 @@ internal fun epubScrollToElementJs(id: String): String {
     return """
         (function() {
             var el = $element;
-            if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.pageYOffset);
+            if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.pageYOffset + $fraction * el.getBoundingClientRect().height);
         })();
         """.trimIndent()
 }

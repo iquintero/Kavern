@@ -33,6 +33,12 @@ class GrimmoryPositionTest {
     }
 
     @Test
+    fun `how far down the element the reader was does not change which element it is`() {
+        assertEquals(0.25, fractionWithin(part, "idx:1~0.4231"), 0.001)
+        assertEquals(0.75, fractionWithin(part, """id("d")~0.9900"""), 0.001)
+    }
+
+    @Test
     fun `an id with quotes in it is found`() {
         assertEquals(0.5, fractionWithin("""<body><p id='x'>12345</p><p id='a"b'>12345</p></body>""", """id("a\"b")"""), 0.001)
     }

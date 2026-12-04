@@ -9,6 +9,7 @@ import com.iquintero.kavern.domain.model.ReaderBookInfo
 import com.iquintero.kavern.domain.model.ReaderChapterNav
 import com.iquintero.kavern.domain.model.ReaderProgress
 import com.iquintero.kavern.domain.model.ReaderTimeLeft
+import com.iquintero.kavern.domain.model.withoutOffsetWithinElement
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -44,7 +45,7 @@ fun ReaderProgress.toDto(): ReaderProgressDto =
     ReaderProgressDto(
         chapterId = chapterId,
         pageNum = page,
-        bookScrollId = bookScrollId,
+        bookScrollId = bookScrollId?.withoutOffsetWithinElement(),
         seriesId = seriesId,
         volumeId = volumeId,
         libraryId = libraryId,

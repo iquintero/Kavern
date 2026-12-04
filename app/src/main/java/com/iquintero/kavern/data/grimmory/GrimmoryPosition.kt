@@ -1,5 +1,6 @@
 package com.iquintero.kavern.data.grimmory
 
+import com.iquintero.kavern.domain.model.withoutOffsetWithinElement
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
@@ -21,6 +22,7 @@ internal fun fractionWithin(
     anchor: String?,
 ): Double {
     if (html.isNullOrBlank() || anchor.isNullOrBlank()) return 0.0
+    val anchor = anchor.withoutOffsetWithinElement()
     val body = Jsoup.parse(html).body()
     val target: Element? =
         when {

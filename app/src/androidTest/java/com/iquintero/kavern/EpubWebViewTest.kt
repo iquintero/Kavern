@@ -200,10 +200,36 @@ class EpubWebViewTest {
         assertEquals("the saved place $token is where the reader was", before, after)
     }
 
+    @Test
+    fun aScrollingPageComesBackToTheLineItWasLeftAtInsideALongParagraph() {
+        val reader = mount(ReaderPageResult("<p id=\"long\">${"word ".repeat(3000)}</p>", true), null)
+        awaitJs(reader, "document.readyState === 'complete' && document.getElementById('long') !== null")
+        rawEvaluate(reader, "window.scrollTo(0, 1500)")
+        val token = org.json.JSONTokener(rawEvaluate(reader, EPUB_SCROLL_ANCHOR_JS)!!).nextValue() as String
+        rawEvaluate(reader, "window.scrollTo(0, 0)")
+        rawEvaluate(reader, epubScrollToElementJs(token))
+        val after = rawEvaluate(reader, "Math.round(window.scrollY)")!!.toInt()
+        assertTrue("$token came back to $after, not 1500", kotlin.math.abs(after - 1500) <= 3)
+    }
+
+    @Test
+    fun aPagedPageComesBackToThePageItWasLeftOnWhenAParagraphRunsOverSeveral() {
+        val reader = mount(ReaderPageResult("<p id=\"long\">${"word ".repeat(4000)}</p>", true), null, paged = true)
+        awaitJs(reader, "window.__ik && window.__ik.count() > 6")
+        rawEvaluate(reader, "window.__ik.go(4)")
+        awaitJs(reader, "window.__ik.current() === 4")
+        val token = org.json.JSONTokener(rawEvaluate(reader, "window.__ik.anchorToken()")!!).nextValue() as String
+        rawEvaluate(reader, "window.__ik.go(0)")
+        awaitJs(reader, "window.__ik.current() === 0")
+        rawEvaluate(reader, "window.__ik.goToToken(${org.json.JSONObject.quote(token)})")
+        assertEquals("the saved place $token is page 5", "4", rawEvaluate(reader, "window.__ik.current()"))
+    }
+
     private fun mount(
         page: ReaderPageResult,
         config: AppConfig?,
         initialScrollId: String? = null,
+        paged: Boolean = false,
     ): ReaderFixture {
         val fixture = ReaderFixture(page, initialScrollId)
         compose.setContent {
@@ -224,6 +250,7 @@ class EpubWebViewTest {
                     pendingScrollY = null,
                     onWebViewReady = { fixture.webView = it },
                     pendingScrollId = fixture.scrollId.value,
+                    paged = paged,
                     onConsumeScrollId = { fixture.scrollId.value = null },
                 )
             }
