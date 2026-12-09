@@ -1,3 +1,12 @@
+## v0.2.6
+
+### Fixed
+
+- **The reader no longer jumps when a book opens.** A page is kept hidden until its fonts and images are in and it is at its place, so you no longer see the text reflow or rearrange on opening a book or coming back to the app.
+- **A book comes back at the line you left it at, not a page early.** The position inside a long paragraph that runs over several pages is kept (and for scrolling pages, how far down it you were), so page 11 no longer comes back as page 10. This works with Grimmory and Kavita.
+- **The reader keeps its line when the window changes size** just after opening (the system bars hiding), instead of moving the text.
+- **The first line of a page is no longer cut off at the top.** With books whose lines overlap slightly, a page now starts between two lines.
+
 ## v0.2.5
 
 ### Added
