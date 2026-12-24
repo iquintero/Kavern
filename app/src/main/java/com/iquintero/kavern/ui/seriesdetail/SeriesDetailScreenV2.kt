@@ -366,11 +366,8 @@ fun SeriesDetailScreenV2(
                             val readerProgress = detail?.readerProgress
                             val continueLabel =
                                 if (continuePoint != null && detail?.hasProgress == true && Format.fromId(detail?.series?.format) == Format.Epub) {
-                                    // In EPUBs a "page" is a chapter (spine document), as in the reader header.
-                                    stringResource(
-                                        id = com.iquintero.kavern.R.string.series_detail_continue_epub_chapter,
-                                        (continuePoint.pagesRead ?: 0) + 1,
-                                    )
+                                    // An EPUB's "pages" are its files, covers and credits included, so their number is not a chapter's: don't show it.
+                                    stringResource(id = com.iquintero.kavern.R.string.series_detail_continue_reading)
                                 } else if (continuePoint != null && detail?.hasProgress == true) {
                                     val page = (continuePoint.pagesRead ?: 0) + 1
                                     val volId = readerProgress?.volumeId ?: continuePoint.volumeId

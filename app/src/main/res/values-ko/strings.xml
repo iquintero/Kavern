@@ -421,4 +421,5 @@
     <string name="advanced_cache_stats_series_volume_refs">시리즈 권 참조: %1$d</string>
     <string name="advanced_cache_stats_volume_chapter_refs">권 챕터 참조: %1$d</string>
     <string name="advanced_cache_stats_thumbnails_count">썸네일 (수): %1$d</string>
+    <string name="series_detail_continue_reading">이어 읽기</string>
 </resources>

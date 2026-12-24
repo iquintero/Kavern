@@ -421,4 +421,5 @@
     <string name="advanced_cache_stats_series_volume_refs">系列卷引用：%1$d</string>
     <string name="advanced_cache_stats_volume_chapter_refs">Volume chapter refs: %1$d</string>
     <string name="advanced_cache_stats_thumbnails_count">缩略图（数量）：%1$d</string>
+    <string name="series_detail_continue_reading">继续阅读</string>
 </resources>
