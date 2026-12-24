@@ -566,8 +566,14 @@ internal fun BaseReaderScreen(
             // that way; the screen-sized pages of paged mode are the real pages.
             val isEpub = renderer === com.iquintero.kavern.ui.reader.renderer.EpubReader
             val unitLabel = stringResource(if (isEpub) R.string.reader_chapter_label else R.string.general_page)
+            val tocTitle = if (isEpub) tocTitleAt(uiState.toc, uiState.pageIndex) else null
             val basePageText =
-                pageText(uiState.pageIndex, uiState.pageCount, uiState.bookInfo?.pageTitle, unitLabel)
+                if (tocTitle != null) {
+                    val within = if (pagedEnabled && pagedTotal > 0) (pagedPage + 1f) / pagedTotal else 0f
+                    "$tocTitle · ${bookPercent(uiState.pageIndex, uiState.pageCount, within)}%"
+                } else {
+                    pageText(uiState.pageIndex, uiState.pageCount, uiState.bookInfo?.pageTitle, unitLabel)
+                }
             val barPageText =
                 if (config is GrimmoryConfig) {
                     // A Grimmory book has no pages or chapters to count, only how far along it is.
@@ -959,6 +965,28 @@ internal fun formatTimeLeft(
     avgHours: Number?,
     locale: Locale = Locale.getDefault(),
 ): String? = avgHours?.let { "$label: ${String.format(locale, "%.1f", it.toDouble())} h" }
+
+/**
+ * What the book itself calls the part the reader is in: the last contents entry that starts at or before book page [idx]
+ * (the first of several that share a page), or null without contents. Kavita's pages are the book's files, which also
+ * hold covers, credits and the like, so "page 8 of 30" is not the eighth chapter; the contents are.
+ */
+internal fun tocTitleAt(
+    toc: List<ReaderTocItem>,
+    idx: Int,
+): String? =
+    toc
+        .filter { it.page <= idx && it.title.isNotBlank() }
+        .let { before -> before.lastOrNull()?.page?.let { page -> before.first { it.page == page } } }
+        ?.title
+        ?.trim()
+
+/** How far along a book of [count] pages is the reader, [within] being the part of page [idx] that has been read, as a percentage. */
+internal fun bookPercent(
+    idx: Int,
+    count: Int,
+    within: Float,
+): Int = if (count > 0) ((idx + within) * 100 / count).toInt().coerceIn(0, 100) else 0
 
 internal fun pageText(
     idx: Int,

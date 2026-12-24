@@ -1,6 +1,7 @@
 package com.iquintero.kavern.ui.reader.screen
 
 import com.iquintero.kavern.core.storage.ReaderThemeMode
+import com.iquintero.kavern.domain.model.ReaderTocItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -82,6 +83,20 @@ class EpubReaderStyleTest {
         assertEquals("Chapter 3 / 10", pageText(2, 10, "  ", "Chapter"))
         assertEquals("Intro", pageText(0, 0, "Intro", "Chapter"))
         assertEquals("", pageText(0, 0, null, "Chapter"))
+    }
+
+    @Test
+    fun `the part of a book is named by its contents, not by the number of the file it is in`() {
+        val toc = listOf(ReaderTocItem("Cover", 0), ReaderTocItem("Credits", 1), ReaderTocItem("One", 3), ReaderTocItem("Two", 5), ReaderTocItem("Two, later", 5, "x"))
+        assertEquals("Cover", tocTitleAt(toc, 0))
+        assertEquals("Credits", tocTitleAt(toc, 2))
+        assertEquals("One", tocTitleAt(toc, 3))
+        assertEquals("Two", tocTitleAt(toc, 9))
+        assertEquals(null, tocTitleAt(emptyList(), 4))
+        assertEquals(null, tocTitleAt(listOf(ReaderTocItem("Late", 4)), 2))
+        assertEquals(45, bookPercent(4, 10, 0.5f))
+        assertEquals(0, bookPercent(0, 0, 1f))
+        assertEquals(100, bookPercent(9, 10, 1f))
     }
 
     @Test
