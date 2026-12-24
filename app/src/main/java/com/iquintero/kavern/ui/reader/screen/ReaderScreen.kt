@@ -576,10 +576,10 @@ internal fun BaseReaderScreen(
                 }
             val barPageText =
                 if (config is GrimmoryConfig) {
-                    // A Grimmory book has no pages or chapters to count, only how far along it is.
+                    // A Grimmory book has no pages or chapters to count: name the part from its contents, and say how far along it is.
                     val within = if (pagedEnabled && pagedTotal > 0) (pagedPage + 1f) / pagedTotal else 0f
                     val percent = if (uiState.pageCount > 0) ((uiState.pageIndex + within) * 100 / uiState.pageCount).toInt() else 0
-                    listOfNotNull(uiState.bookInfo?.pageTitle?.takeIf { it.isNotBlank() }, "$percent%").joinToString(" · ")
+                    listOfNotNull(tocTitle ?: uiState.bookInfo?.pageTitle?.takeIf { it.isNotBlank() }, "$percent%").joinToString(" · ")
                 } else if (pagedEnabled && pagedTotal > 0) {
                     "$basePageText · ${stringResource(R.string.general_page)} ${pagedPage + 1}/$pagedTotal"
                 } else {
