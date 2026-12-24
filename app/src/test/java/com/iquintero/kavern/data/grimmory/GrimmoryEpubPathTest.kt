@@ -62,4 +62,30 @@ class GrimmoryEpubPathTest {
     fun `a plus sign in a name stays a plus sign`() {
         assertEquals("a+b c.htm", decoded("a+b%20c.htm"))
     }
+
+    @Test
+    fun `the contents are the book's own when its nav document is marked in a list of properties`() {
+        val info =
+            """{"spine":[{"href":"cover.xhtml"},{"href":"c1.xhtml"}],"manifest":[{"href":"nav.xhtml","properties":["nav"]}],""" +
+                """"toc":{"children":[{"label":"t","href":"cover.xhtml"}]}}"""
+        val nav = """<html><body><nav epub:type="toc"><ol><li><a href="cover.xhtml">Cover</a></li><li><a href="c1.xhtml">Chapter 1</a></li></ol></nav></body></html>"""
+        val fake =
+            FakeServer { request ->
+                val path = request.url.encodedPath
+                when {
+                    path.endsWith("/login") -> Triple(200, """{"accessToken":"t"}""", emptyMap())
+                    path.endsWith("/info") -> Triple(200, info, emptyMap())
+                    path.endsWith("/file/nav.xhtml") -> Triple(200, nav, emptyMap())
+                    else -> Triple(404, "", emptyMap())
+                }
+            }
+        assertEquals(
+            listOf("Cover", "Chapter 1"),
+            serverWith(fake)
+                .epubs
+                .of(7)
+                .contents
+                .map { it["label"] },
+        )
+    }
 }

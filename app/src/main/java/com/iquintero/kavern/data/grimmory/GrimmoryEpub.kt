@@ -76,7 +76,7 @@ internal class GrimmoryEpubs(
         info: Json,
     ): List<Json>? {
         val manifest = info.objects("manifest")
-        val nav = manifest.firstOrNull { it.str("properties")?.split(' ')?.contains("nav") == true }
+        val nav = manifest.firstOrNull { "nav" in properties(it) }
         val ncx = manifest.firstOrNull { it.str("mediaType") == "application/x-dtbncx+xml" }
         val source = nav ?: ncx ?: return null
         val href = decoded(source.str("href") ?: return null)
@@ -90,6 +90,14 @@ internal class GrimmoryEpubs(
             null
         }
     }
+
+    /** A manifest item's properties: Grimmory lists them, and an EPUB itself writes them as words separated by spaces. */
+    private fun properties(item: Json): List<String> =
+        when (val value = item["properties"]) {
+            is String -> value.split(' ')
+            is List<*> -> value.filterIsInstance<String>()
+            else -> emptyList()
+        }
 
     private fun ncxItems(
         parent: Element?,
