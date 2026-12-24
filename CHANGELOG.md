@@ -1,3 +1,14 @@
+## v0.2.7
+
+### Changed
+
+- **The reader names the part you are in from the book's contents**, with how far along you are ("Chapter 1 · 23%"), for Kavita and Grimmory. Kavita books no longer show a file number as the chapter ("8 / 30" when covers and credits come first).
+- **The series screen's button for an EPUB says "Continue reading"** instead of a chapter number that counted files.
+
+### Fixed
+
+- **A Grimmory EPUB 3 book now shows its own table of contents.** For books without the older kind of contents file, the server's list was used instead, which can have wrong names.
+
 ## v0.2.6
 
 ### Fixed
